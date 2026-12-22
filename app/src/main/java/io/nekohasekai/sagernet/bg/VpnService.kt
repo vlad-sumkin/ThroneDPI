@@ -264,8 +264,13 @@ class VpnService : BaseVpnService(),
         // carrying them, so the per-app lists never leave this app outside (HTTPRequestHelper RequestUsesMixedInbound).
         val keepSelf = DataStore.mixedInboundDisabled
         val includePackage = options.getIncludePackage()
+        var usedAllowList = false
+        val antiDpiActive = AntiDpiManager.isActiveForRouting()
         if (includePackage.hasNext()) {
+            usedAllowList = true
             val added = includePackage.toList().count {
+                // Keep the embedded Anti-DPI shell worker (UID 2000) outside the VPN tunnel.
+                if (antiDpiActive && it == "com.android.shell") return@count false
                 try {
                     builder.addAllowedApplication(it)
                     true
@@ -287,7 +292,7 @@ class VpnService : BaseVpnService(),
             }
         }
         // Keep the embedded Anti-DPI shell worker (UID 2000) outside the VPN tunnel to prevent loops.
-        if (!includePackage.hasNext() && AntiDpiManager.isActiveForRouting()) {
+        if (!usedAllowList && antiDpiActive) {
             try {
                 builder.addDisallowedApplication("com.android.shell")
             } catch (_: PackageManager.NameNotFoundException) {
