@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import io.nekohasekai.sagernet.*
+import io.nekohasekai.sagernet.antidpi.AntiDpiManager
 import io.nekohasekai.sagernet.bg.root.RootClient
 import io.nekohasekai.sagernet.bg.root.RootServiceSupport
 import io.nekohasekai.sagernet.database.DataStore
@@ -283,6 +284,13 @@ class VpnService : BaseVpnService(),
                     builder.addDisallowedApplication(it)
                 } catch (_: PackageManager.NameNotFoundException) {
                 }
+            }
+        }
+        // Keep the embedded Anti-DPI shell worker (UID 2000) outside the VPN tunnel to prevent loops.
+        if (!includePackage.hasNext() && AntiDpiManager.isActiveForRouting()) {
+            try {
+                builder.addDisallowedApplication("com.android.shell")
+            } catch (_: PackageManager.NameNotFoundException) {
             }
         }
 

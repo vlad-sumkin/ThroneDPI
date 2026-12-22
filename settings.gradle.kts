@@ -1,2 +1,2 @@
-include(":app")
+include(":app", ":antidpi")
 rootProject.name = "Throne"

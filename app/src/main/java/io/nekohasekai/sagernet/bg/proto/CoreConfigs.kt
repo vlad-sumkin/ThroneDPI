@@ -1,5 +1,8 @@
 package io.nekohasekai.sagernet.bg.proto
 
+import io.nekohasekai.sagernet.antidpi.AntiDpiConfigPatcher
+import io.nekohasekai.sagernet.antidpi.AntiDpiManager
+import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.RouteManager
@@ -79,7 +82,7 @@ object CoreConfigs {
             generator(routing, settings, dns).build(profile.id, landing, front, ports, groupName, profile.groupId)
         }
         if (!generated.ok) error(generated.error ?: "config generation failed")
-        return generated
+        return applyAntiDpi(generated)
     }
 
     /**
@@ -94,9 +97,36 @@ object CoreConfigs {
             TestCandidate(id, landing, front, groupName)
         }
         val dns = RouteManager.customDns(RouteManager.resolveRouteId(-1L))
-        return EndpointSources.scope {
+        val generated = EndpointSources.scope {
             generator(settings = SettingsMapper.generatorSettings(dns), dns = dns).buildTest(candidates, ports)
         }
+        return if (generated.ok) applyAntiDpi(generated) else generated
+    }
+
+    private fun applyAntiDpi(g: GeneratedConfig): GeneratedConfig {
+        if (!AntiDpiManager.isActiveForRouting()) return g
+        val port = AntiDpiManager.effectivePort()
+        val patchedCore = AntiDpiConfigPatcher.patchSingBox(g.coreConfig, port, DataStore.antiDpiUdp)
+        val patchedXray = AntiDpiConfigPatcher.patchXray(g.xrayConfig, port)
+        val patchedFull = g.xrayFullConfigs.map { AntiDpiConfigPatcher.patchXray(it, port) ?: it }
+        return GeneratedConfig(
+            coreConfig = patchedCore,
+            xrayConfig = patchedXray,
+            needXray = g.needXray,
+            xrayDnsStrategy = g.xrayDnsStrategy,
+            xrayFullConfigs = patchedFull,
+            outboundTags = g.outboundTags,
+            tagToProfileId = g.tagToProfileId,
+            fullConfigs = g.fullConfigs.mapValues { AntiDpiConfigPatcher.patchSingBox(it.value, port, DataStore.antiDpiUdp) },
+            skipped = g.skipped,
+            tunIPv4Cidr = g.tunIPv4Cidr,
+            error = g.error,
+            involvedProfileIds = g.involvedProfileIds,
+            autoSelector = g.autoSelector,
+            routeRuleOrigins = g.routeRuleOrigins,
+            outboundNames = g.outboundNames,
+            rootTproxy = g.rootTproxy,
+        )
     }
 
     /**

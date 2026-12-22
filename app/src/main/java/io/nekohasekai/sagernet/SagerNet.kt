@@ -23,6 +23,7 @@ import io.nekohasekai.sagernet.bg.CoreRuntime
 import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.bg.VpnAuthRuntime
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorRuntime
+import com.igareck.antidpi.AntiDpiEngine
 import io.nekohasekai.sagernet.bg.root.RootExtras
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SettingsMapper
@@ -89,6 +90,7 @@ class SagerNet : Application(),
         }
 
         if (isMainProcess) {
+            AntiDpiEngine.init(this)
             // Before MainActivity binds the mode's service: a disabled VpnService outlives a restore or a data clear.
             RootExtras.syncVpnServiceComponent(this)
             Theme.apply(this)

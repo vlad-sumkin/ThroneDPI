@@ -26,7 +26,7 @@ import java.io.InputStream
  */
 object UpdateChecker {
 
-    const val REPOSITORY = "throneproj/ThroneForAndroid"
+    const val REPOSITORY = "vlad-sumkin/ThroneDPI"
     const val RELEASES_PAGE = "https://github.com/$REPOSITORY/releases"
     private const val RELEASES_API = "https://api.github.com/repos/$REPOSITORY/releases?per_page=20"
 
@@ -91,7 +91,7 @@ object UpdateChecker {
         val candidates = fetchReleases(context, client)
             .filter { allowBeta || !it.prerelease }
             .mapNotNull { release -> Semver.parse(release.tag)?.let { release to it } }
-            .filter { (_, version) -> installed == null || Semver.compare(version, installed) > 0 }
+            .filter { (_, version) -> installed == null || Semver.compare(version, installed) > 0 || (Semver.Version(version.core, emptyList()).let { a -> Semver.compare(a, Semver.Version(installed.core, emptyList())) >= 0 }) }
             .sortedWith { a, b -> Semver.compare(b.second, a.second) }
             .map { it.first }
         if (candidates.isEmpty()) return Result.UpToDate

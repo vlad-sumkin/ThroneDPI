@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_antidpi">ANTI-DPI</string>
+    <string name="settings_antidpi_sum">Golden strategies (nfqws2) for subscriptions and connections</string>
+    <string name="antidpi_category_main">ANTI-DPI</string>
+    <string name="antidpi_category_activation">Module Activation (No Root)</string>
+    <string name="antidpi_category_advanced">Advanced</string>
+    <string name="antidpi_status_title">Engine status</string>
+    <string name="antidpi_enabled_title">Enable Anti-DPI</string>
+    <string name="antidpi_enabled_summary">Route all subscriptions and outbound connections through Anti-DPI</string>
+    <string name="antidpi_auto_select_title">Automatic best strategy selection</string>
+    <string name="antidpi_auto_select_summary">Pick the best Golden strategy (T1–T45) automatically when needed</string>
+    <string name="antidpi_auto_pick_now_title">Find best Golden strategy now</string>
+    <string name="antidpi_auto_pick_now_summary">Tests all 45 Golden strategies in parallel batches against your subscriptions</string>
+    <string name="antidpi_strategy_title">Manual strategy selection (Golden)</string>
+    <string name="antidpi_wireless_pair_title">Pair via Wireless Debugging</string>
+    <string name="antidpi_wireless_pair_summary">Android 11+: enable Wireless Debugging and enter the 6-digit pairing code</string>
+    <string name="antidpi_activate_title">Activate network module</string>
+    <string name="antidpi_activate_summary">Launch the shell UID 2000 TAP worker using saved pairing</string>
+    <string name="antidpi_usb_activate_title">Activate via USB ADB</string>
+    <string name="antidpi_usb_activate_summary">Copy the one-shot ADB command and wait up to 3 minutes</string>
+    <string name="antidpi_port_title">Local SOCKS5 port</string>
+    <string name="antidpi_udp_title">UDP / QUIC bypass</string>
+    <string name="antidpi_udp_summary">Enable QUIC Q1 desync for UDP protocols through SOCKS5</string>
+    <string name="antidpi_restart_title">Apply / Restart Anti-DPI</string>
+    <string name="antidpi_restart_summary">Restart the local Anti-DPI proxy with the current settings</string>
+</resources>

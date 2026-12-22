@@ -29,6 +29,22 @@ runs:
         java-version: '17'
     - name: ThroneCore AAR and schema
       uses: ./.github/actions/throne-core
+    - name: AntiDPI native libs cache
+      id: antidpi_cache
+      uses: actions/cache@v6
+      with:
+        path: antidpi/src/main/jniLibs
+        key: antidpi-native-${{ runner.os }}-${{ hashFiles('antidpi/native/**') }}
+    - name: Build AntiDPI native libs
+      if: steps.antidpi_cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        NDK_DIR="$ANDROID_HOME/ndk/28.2.13676358"
+        if [ ! -d "$NDK_DIR" ]; then
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"
+        fi
+        python3 antidpi/native/tools/build_native.py --ndk "$NDK_DIR"
     - name: Fetch routeprofiles snapshot
       uses: ./.github/actions/routeprofiles
     - name: Fetch sing-box dashboard

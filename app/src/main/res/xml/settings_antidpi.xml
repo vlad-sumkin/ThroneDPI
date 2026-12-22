@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory app:title="@string/antidpi_category_main">
+        <Preference
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="anti_dpi_status"
+            app:persistent="false"
+            app:title="@string/antidpi_status_title" />
+        <SwitchPreference
+            app:defaultValue="false"
+            app:icon="@drawable/ic_baseline_vpn_key_24"
+            app:key="anti_dpi_enabled"
+            app:summary="@string/antidpi_enabled_summary"
+            app:title="@string/antidpi_enabled_title" />
+        <SwitchPreference
+            app:defaultValue="true"
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="anti_dpi_auto_select"
+            app:summary="@string/antidpi_auto_select_summary"
+            app:title="@string/antidpi_auto_select_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_update_24"
+            app:key="anti_dpi_auto_pick_now"
+            app:persistent="false"
+            app:summary="@string/antidpi_auto_pick_now_summary"
+            app:title="@string/antidpi_auto_pick_now_title" />
+        <ListPreference
+            app:defaultValue="T1"
+            app:icon="@drawable/ic_baseline_tune_24"
+            app:key="anti_dpi_strategy"
+            app:title="@string/antidpi_strategy_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/antidpi_category_activation">
+        <Preference
+            app:icon="@drawable/ic_baseline_code_24"
+            app:key="anti_dpi_wireless_pair"
+            app:persistent="false"
+            app:summary="@string/antidpi_wireless_pair_summary"
+            app:title="@string/antidpi_wireless_pair_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_layers_24"
+            app:key="anti_dpi_activate"
+            app:persistent="false"
+            app:summary="@string/antidpi_activate_summary"
+            app:title="@string/antidpi_activate_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_input_24"
+            app:key="anti_dpi_usb_activate"
+            app:persistent="false"
+            app:summary="@string/antidpi_usb_activate_summary"
+            app:title="@string/antidpi_usb_activate_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/antidpi_category_advanced">
+        <EditTextPreference
+            app:defaultValue="1080"
+            app:key="anti_dpi_port"
+            app:title="@string/antidpi_port_title"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreference
+            app:defaultValue="false"
+            app:key="anti_dpi_udp"
+            app:summary="@string/antidpi_udp_summary"
+            app:title="@string/antidpi_udp_title" />
+        <Preference
+            app:key="anti_dpi_restart"
+            app:persistent="false"
+            app:summary="@string/antidpi_restart_summary"
+            app:title="@string/antidpi_restart_title" />
+    </PreferenceCategory>
+</PreferenceScreen>

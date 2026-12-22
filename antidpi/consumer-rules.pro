@@ -1,0 +1,7 @@
+-keep class com.igareck.antidpi.** { *; }
+-keep class io.github.muntashirakon.adb.** { *; }
+-keep class io.github.muntashirakon.crypto.spake2.** { *; }
+-keep class org.conscrypt.** { *; }
+-dontwarn org.bouncycastle.**
+-dontwarn javax.naming.**
+-dontwarn sun.misc.Unsafe

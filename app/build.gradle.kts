@@ -54,6 +54,7 @@ tasks.matching { it.name == "preBuild" }.configureEach {
 
 dependencies {
 
+    implementation(project(":antidpi"))
     implementation(fileTree("libs"))
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

@@ -1,0 +1,156 @@
+name: Upstream Sync & Release
+
+on:
+  schedule:
+    # Check upstream daily at 06:00 UTC.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: Build and publish a release even if upstream has no new commits
+        type: boolean
+        default: true
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync-and-release:
+    name: Sync upstream & build ThroneDPI APK
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+    steps:
+      - name: Checkout ThroneDPI
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Sync from throneproj/ThroneForAndroid
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force_release }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/throneproj/ThroneForAndroid.git
+          git fetch --tags upstream main
+
+          NEW_COMMITS=$(git rev-list --count HEAD..upstream/main)
+          echo "New upstream commits: $NEW_COMMITS"
+
+          MERGED=false
+          if [ "$NEW_COMMITS" -gt 0 ]; then
+            if git merge --no-edit upstream/main; then
+              # Preserve fork-specific package ID after upstream merges.
+              sed -i 's/^PACKAGE_NAME=.*/PACKAGE_NAME=com.nb4a.throne.dpi/' nb4a.properties
+              if ! git diff --quiet nb4a.properties; then
+                git add nb4a.properties
+                git commit --amend --no-edit
+              fi
+              git push origin HEAD:main
+              MERGED=true
+            else
+              CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ', ' -)
+              git merge --abort || true
+              echo "::error::Upstream merge conflict in: $CONFLICTS"
+              EXISTING=$(gh issue list --label upstream-conflict --state open --json number --jq '.[0].number // empty')
+              BODY="Automatic merge from \`throneproj/ThroneForAndroid\` hit conflicts in:\n\n\`$CONFLICTS\`\n\nRun: \`git fetch upstream && git merge upstream/main\` locally to resolve."
+              if [ -n "$EXISTING" ]; then
+                gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
+              else
+                gh label create upstream-conflict --color d93f0b --description "Upstream sync merge conflict" || true
+                gh issue create --title "Upstream sync conflict" --label upstream-conflict --body "$(printf '%b' "$BODY")"
+              fi
+              exit 1
+            fi
+          fi
+
+          if [ "$MERGED" = "true" ] || [ "$FORCE" = "true" ]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compute release version
+        id: version
+        if: steps.sync.outputs.should_build == 'true'
+        run: |
+          set -euo pipefail
+          BASE=$(sed -n 's/^VERSION_NAME=//p' nb4a.properties | tr -d '\r[:space:]')
+          test -n "$BASE"
+          BUILD=$(( GITHUB_RUN_NUMBER % 998 + 1 ))
+          TAG="v${BASE}-dpi.${BUILD}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null 2>&1; then
+            TAG="v${BASE}-dpi.${GITHUB_RUN_ID}"
+          fi
+          echo "version=$BASE" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG (build-number=$BUILD)"
+
+      - name: Check signing secrets
+        id: signing
+        if: steps.sync.outputs.should_build == 'true'
+        run: |
+          if [ -n "${SIGNING_KEYSTORE_B64:-}" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SIGNING_KEYSTORE_B64 secret is not configured; building unsigned APKs as workflow artifact only. Add SIGNING_* secrets to publish signed auto-updating GitHub Releases."
+          fi
+
+      - name: Build ThroneDPI APKs
+        if: steps.sync.outputs.should_build == 'true'
+        uses: ./.github/actions/android-build
+        with:
+          tasks: app:assembleOssRelease
+          channel: stable
+          build-number: ${{ steps.version.outputs.build }}
+          sign: ${{ steps.signing.outputs.has_key }}
+
+      - name: Collect signed release assets
+        if: steps.sync.outputs.should_build == 'true' && steps.signing.outputs.has_key == 'true'
+        run: python3 buildScript/release_assets.py app/build/outputs/apk/oss/release dist stable
+
+      - name: Upload unsigned APKs (when signing secrets are unset)
+        if: steps.sync.outputs.should_build == 'true' && steps.signing.outputs.has_key != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ThroneDPI-${{ steps.version.outputs.tag }}-unsigned
+          path: app/build/outputs/apk/oss/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: steps.sync.outputs.should_build == 'true' && steps.signing.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release.md" <<EOF
+          ## ThroneDPI ${TAG}
+
+          Автоматическая сборка форка **ThroneDPI** на базе \`throneproj/ThroneForAndroid\` v${VERSION_NAME} со встроенным движком **Igareck AntiDPI** (\`nfqws2\` + Lua + lwIP/TAP, 45 Golden-стратегий \`T1\`–\`T45\` с автоподбором).
+
+          ### Что внутри
+          - Раздел настроек **ANTI-DPI** (включение, автоподбор лучшей Golden-стратегии, ручной выбор из списка \`T1\`–\`T45\`, активация через Беспроводную отладку / USB ADB)
+          - Маршрутизация всех подписок и подключений через локальный SOCKS5 Anti-DPI
+          - Автообновления внутри приложения из \`vlad-sumkin/ThroneDPI\`
+          EOF
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "ThroneDPI $TAG" --notes-file "$RUNNER_TEMP/release.md"

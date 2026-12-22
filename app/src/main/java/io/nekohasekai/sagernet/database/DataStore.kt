@@ -446,6 +446,14 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     /** core_box_api_port is on: the sing-box API serves the dashboard on that loopback port. */
     val apiDashboardEnabled: Boolean get() = coreBoxApiPort > 0
 
+    // ------------------------------------------------------------------------------------------------ Anti-DPI (ThroneDPI)
+
+    var antiDpiEnabled by configurationStore.boolean("anti_dpi_enabled") { false }
+    var antiDpiAutoSelect by configurationStore.boolean("anti_dpi_auto_select") { true }
+    var antiDpiStrategy by configurationStore.string("anti_dpi_strategy") { "T1" }
+    var antiDpiPort by configurationStore.stringToInt("anti_dpi_port") { 1080 }
+    var antiDpiUdp by configurationStore.boolean("anti_dpi_udp") { false }
+
     // ------------------------------------------------------------------------------------------------ old cache, DO NOT ADD
 
     var dirty by profileCacheStore.boolean(Key.PROFILE_DIRTY)

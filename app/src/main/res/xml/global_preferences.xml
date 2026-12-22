@@ -49,6 +49,12 @@
         app:summary="@string/settings_testing_sum"
         app:title="@string/settings_testing" />
     <Preference
+        app:fragment="io.nekohasekai.sagernet.antidpi.AntiDpiSettingsFragment"
+        app:icon="@drawable/ic_baseline_security_24"
+        app:key="settingsAntiDpi"
+        app:summary="@string/settings_antidpi_sum"
+        app:title="@string/settings_antidpi" />
+    <Preference
         app:fragment="io.nekohasekai.sagernet.ui.settings.SubscriptionSettingsFragment"
         app:icon="@drawable/ic_baseline_update_24"
         app:key="settingsSubscriptions"

@@ -5,6 +5,7 @@ package io.nekohasekai.sagernet.ktx
 import android.net.Network
 import android.net.NetworkCapabilities
 import io.nekohasekai.sagernet.BuildConfig
+import io.nekohasekai.sagernet.antidpi.AntiDpiManager
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
@@ -193,10 +194,12 @@ fun httpGet(url: String, options: HttpGetOptions = HttpGetOptions()): HttpGetRes
         .followRedirects(false)
         .followSslRedirects(false)
     val connected = DataStore.serviceState.connected
-    if (!connected && appRequestsNeedProxy(options.useProxy)) {
+    val antiDpiProxy = AntiDpiManager.shouldProxySubscription()
+    if (antiDpiProxy && !(connected && options.useProxy)) {
+        builder.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOCALHOST, AntiDpiManager.effectivePort())))
+    } else if (!connected && appRequestsNeedProxy(options.useProxy)) {
         return HttpGetResponse(ByteArray(0), null, noProfileRequestError(R.string.subs_request_proxy_no_profile))
-    }
-    if (connected && (options.useProxy || appRequestsViaProxy())) {
+    } else if (connected && (options.useProxy || appRequestsViaProxy())) {
         if (DataStore.mixedInboundDisabled) {
             builder.viaTunnel()
         } else {

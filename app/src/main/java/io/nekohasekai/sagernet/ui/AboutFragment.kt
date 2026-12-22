@@ -122,7 +122,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/throneproj/ThroneForAndroid"
+                                        "https://github.com/vlad-sumkin/ThroneDPI"
 
                                     )
                                 }
