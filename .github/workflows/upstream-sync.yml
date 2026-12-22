@@ -1,6 +1,11 @@
 name: Upstream Sync & Release
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   schedule:
     # Check upstream daily at 06:00 UTC.
     - cron: '0 6 * * *'
@@ -78,7 +83,7 @@ jobs:
             fi
           fi
 
-          if [ "$MERGED" = "true" ] || [ "$FORCE" = "true" ]; then
+          if [ "$MERGED" = "true" ] || [ "$FORCE" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
