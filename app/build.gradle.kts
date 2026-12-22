@@ -38,6 +38,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            pickFirsts += setOf("**/libspake2.so")
         }
     }
     androidResources {
