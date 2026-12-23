@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet.group
 
 import androidx.core.net.toUri
+import io.nekohasekai.sagernet.antidpi.AntiDpiManager
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.SubHttpVersion
 import io.nekohasekai.sagernet.database.SubUserInfo
@@ -88,7 +89,7 @@ object SubscriptionFetch {
         return URL.replace(redacted) { hostOf(it.value) }
     }
 
-    private fun request(url: String, identity: RequestIdentity): Result {
+    private fun request(url: String, identity: RequestIdentity): Result = AntiDpiManager.withSubscriptionLease(app) {
         val response = httpGet(
             url,
             HttpGetOptions(
@@ -102,10 +103,10 @@ object SubscriptionFetch {
         val hwid = hwidAnswerOf(response)
         if (!response.ok) {
             val body = String(response.data, 0, minOf(response.data.size, MAX_LOGGED_BODY), Charsets.UTF_8)
-            return Result(body, SubUserInfo(), response.error, hwid = hwid)
+            return@withSubscriptionLease Result(body, SubUserInfo(), response.error, hwid = hwid)
         }
         val body = String(response.data, Charsets.UTF_8)
-        return Result(
+        Result(
             body, SubscriptionMetadata.read(response::header, body), null, response.header(SubscriptionRoute.HEADER).trim(),
             dispositionName(response.header("Content-Disposition")), hwid,
         )

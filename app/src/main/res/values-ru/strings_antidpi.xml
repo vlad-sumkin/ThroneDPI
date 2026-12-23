@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_antidpi">ANTI-DPI</string>
-    <string name="settings_antidpi_sum">Golden-стратегии (nfqws2) для обхода блокировок подписок</string>
+    <string name="settings_antidpi_sum">Встроенный обход блокировок (nfqws2) для подписок и подключений</string>
     <string name="antidpi_category_main">ANTI-DPI</string>
     <string name="antidpi_category_activation">Активация модуля (без Root)</string>
     <string name="antidpi_category_advanced">Дополнительно</string>
     <string name="antidpi_status_title">Статус движка</string>
     <string name="antidpi_enabled_title">Включить Anti-DPI</string>
-    <string name="antidpi_enabled_summary">Пускать все подписки и подключения через Anti-DPI</string>
+    <string name="antidpi_enabled_summary">Автозапуск перед подключением и обновлением подписок, автоостановка после отключения</string>
     <string name="antidpi_auto_select_title">Автоматический подбор лучшей</string>
-    <string name="antidpi_auto_select_summary">Автоматически выбирать лучшую Golden-стратегию (T1–T45)</string>
-    <string name="antidpi_auto_pick_now_title">Подобрать лучшую Golden-стратегию</string>
-    <string name="antidpi_auto_pick_now_summary">Проверяет все 45 Golden-стратегий батчами по 5 на ваших подписках</string>
-    <string name="antidpi_strategy_title">Ручной выбор стратегии (Golden)</string>
+    <string name="antidpi_auto_select_summary">Автоматически выбирать лучшую стратегию (T1–T45)</string>
+    <string name="antidpi_auto_pick_now_title">Подобрать лучшую стратегию</string>
+    <string name="antidpi_auto_pick_now_summary">Проверяет все 45 стратегий батчами по 5 на ваших подписках</string>
+    <string name="antidpi_strategy_title">Ручной выбор стратегии</string>
     <string name="antidpi_wireless_pair_title">Сопряжение по Беспроводной отладке</string>
     <string name="antidpi_wireless_pair_summary">Android 11+: включите «Отладку по Wi-Fi» и введите 6-значный код</string>
     <string name="antidpi_activate_title">Активировать сетевой модуль</string>

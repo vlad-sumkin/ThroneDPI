@@ -67,10 +67,11 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
                     return@setOnPreferenceChangeListener false
                 }
                 if (DataStore.antiDpiAutoSelect) {
-                    AntiDpiManager.start(requireContext(), DataStore.antiDpiStrategy)
                     runAutoPickDialog()
-                } else {
+                } else if (DataStore.serviceState.connected) {
                     AntiDpiManager.start(requireContext(), DataStore.antiDpiStrategy)
+                } else {
+                    toastText("Anti-DPI включён и запустится автоматически при подключении или обновлении подписок")
                 }
             } else {
                 AntiDpiManager.stop(requireContext())
@@ -213,8 +214,8 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
     private fun runAutoPickDialog() {
         if (autoPickJob?.isActive == true) return
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Автоподбор Golden-стратегии")
-            .setMessage("Подготовка проверки 45 Golden-стратегий (T1–T45)…")
+            .setTitle("Автоподбор стратегии")
+            .setMessage("Подготовка проверки 45 стратегий (T1–T45)…")
             .setCancelable(false)
             .setNegativeButton("Отмена") { _, _ ->
                 AntiDpiManager.cancelAutoPick()

@@ -14,6 +14,7 @@ import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.aidl.LiveStatsBatch
+import io.nekohasekai.sagernet.antidpi.AntiDpiManager
 import io.nekohasekai.sagernet.appwidget.Widgets
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorRuntime
 import io.nekohasekai.sagernet.bg.proto.DeferredRuleSets
@@ -572,6 +573,7 @@ class BaseService {
                 if (!finishRestart) {
                     DeferredRuleSets.serviceStopped()
                     AutoSelectorRuntime.serviceStopped()
+                    if (!startInstead) AntiDpiManager.stopIfIdle(this@Interface)
                 }
 
                 try {
@@ -754,6 +756,9 @@ class BaseService {
             data.connectingJob = CoroutineScope(Dispatchers.Main).launch {
                 try {
                     preInit()
+                    if (DataStore.antiDpiEnabled) {
+                        withContext(coreDispatcher) { AntiDpiManager.ensureRunningBlocking(this@Interface) }
+                    }
                     withContext(coreDispatcher) { proxy.init() }
                     DataStore.currentProfile = profile.id
                     DataStore.runningProfiles = proxy.config.involvedProfileIds.map { it.toString() }

@@ -1,6 +1,8 @@
 package io.nekohasekai.sagernet.antidpi
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.igareck.antidpi.AntiDpiEngine
 import io.nekohasekai.sagernet.database.DataStore
@@ -18,6 +20,7 @@ import java.net.Proxy
 import java.net.Socket
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Coordinates the embedded Igareck Anti-DPI proxy with ThroneDPI subscriptions,
@@ -28,6 +31,9 @@ object AntiDpiManager {
     private const val LOOPBACK = "127.0.0.1"
     private const val BATCH_SIZE = 5
     private const val PROBE_TIMEOUT_MS = 4500L
+    private const val START_WAIT_TIMEOUT_MS = 12000L
+    private const val START_POLL_INTERVAL_MS = 200L
+    private const val SUB_STOP_GRACE_MS = 5000L
 
     private val FALLBACK_TARGETS = listOf(
         "https://www.youtube.com/generate_204",
@@ -35,6 +41,10 @@ object AntiDpiManager {
     )
 
     private val autoPickCancelled = AtomicBoolean(false)
+    private val subscriptionLeases = AtomicInteger(0)
+    private val graceHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var pendingStopRunnable: Runnable? = null
 
     data class StrategyScore(
         val id: String,
@@ -82,7 +92,88 @@ object AntiDpiManager {
     }
 
     fun stop(context: Context) {
+        cancelPendingStop()
         AntiDpiEngine.stopProxy(context.applicationContext)
+    }
+
+    /**
+     * Ensures the Anti-DPI local SOCKS5 proxy is running and accepting connections before
+     * Throne connects to a server or refreshes subscriptions. Safe to call from both main and :bg.
+     */
+    fun ensureRunningBlocking(context: Context, timeoutMs: Long = START_WAIT_TIMEOUT_MS): Boolean {
+        if (!DataStore.antiDpiEnabled) return false
+        cancelPendingStop()
+        val port = effectivePort()
+        if (isPortListening(port)) return true
+
+        val appContext = context.applicationContext
+        runCatching { start(appContext, DataStore.antiDpiStrategy) }
+            .onFailure { Logs.w("AntiDPI auto-start failed: ${it.message}") }
+
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (isPortListening(port)) {
+                Logs.i("AntiDPI ready on $LOOPBACK:$port (${DataStore.antiDpiStrategy})")
+                return true
+            }
+            try {
+                Thread.sleep(START_POLL_INTERVAL_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        Logs.w("AntiDPI did not become ready on $LOOPBACK:$port within ${timeoutMs}ms")
+        return isPortListening(port)
+    }
+
+    /** Stops Anti-DPI after a VPN/proxy disconnect unless a subscription refresh is active. */
+    fun stopIfIdle(context: Context) {
+        if (!DataStore.antiDpiEnabled) return
+        if (subscriptionLeases.get() > 0) return
+        if (DataStore.serviceState.connected) return
+        stop(context.applicationContext)
+    }
+
+    /**
+     * Runs a blocking subscription fetch with Anti-DPI automatically started beforehand
+     * and gracefully stopped afterwards if no server connection is active.
+     */
+    fun <T> withSubscriptionLease(context: Context, block: () -> T): T {
+        if (!DataStore.antiDpiEnabled) return block()
+        val appContext = context.applicationContext
+        val leases = subscriptionLeases.incrementAndGet()
+        cancelPendingStop()
+        if (leases >= 1) {
+            ensureRunningBlocking(appContext)
+        }
+        return try {
+            block()
+        } finally {
+            if (subscriptionLeases.decrementAndGet() <= 0 && !DataStore.serviceState.connected) {
+                scheduleGraceStop(appContext)
+            }
+        }
+    }
+
+    private fun cancelPendingStop() {
+        pendingStopRunnable?.let {
+            graceHandler.removeCallbacks(it)
+            pendingStopRunnable = null
+        }
+    }
+
+    private fun scheduleGraceStop(appContext: Context) {
+        cancelPendingStop()
+        val task = Runnable {
+            pendingStopRunnable = null
+            if (subscriptionLeases.get() <= 0 && !DataStore.serviceState.connected && DataStore.antiDpiEnabled) {
+                Logs.i("AntiDPI auto-stopping after subscription refresh")
+                AntiDpiEngine.stopProxy(appContext)
+            }
+        }
+        pendingStopRunnable = task
+        graceHandler.postDelayed(task, SUB_STOP_GRACE_MS)
     }
 
     fun cancelAutoPick() {
@@ -116,7 +207,7 @@ object AntiDpiManager {
         }
         val golden = AntiDpiEngine.goldenStrategies(appContext)
         if (golden.isEmpty()) {
-            return@withContext Result.failure(IllegalStateException("Каталог Golden-стратегий пуст"))
+            return@withContext Result.failure(IllegalStateException("Каталог стратегий пуст"))
         }
 
         autoPickCancelled.set(false)

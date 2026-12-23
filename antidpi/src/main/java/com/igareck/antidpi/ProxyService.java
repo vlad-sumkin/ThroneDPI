@@ -52,6 +52,7 @@ public final class ProxyService extends Service {
 
     @Override public void onCreate(){
         super.onCreate();currentOwner=owner;instance=this;
+        AntiDpiEngine.init(this);
         NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
         ensureChannel(nm);
         wakeLock=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"IgareckAntiDPI:Proxy");

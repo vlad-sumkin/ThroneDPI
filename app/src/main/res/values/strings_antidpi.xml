@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_antidpi">ANTI-DPI</string>
-    <string name="settings_antidpi_sum">Golden strategies (nfqws2) for subscriptions and connections</string>
+    <string name="settings_antidpi_sum">Built-in DPI bypass (nfqws2) for subscriptions and connections</string>
     <string name="antidpi_category_main">ANTI-DPI</string>
     <string name="antidpi_category_activation">Module Activation (No Root)</string>
     <string name="antidpi_category_advanced">Advanced</string>
     <string name="antidpi_status_title">Engine status</string>
     <string name="antidpi_enabled_title">Enable Anti-DPI</string>
-    <string name="antidpi_enabled_summary">Route all subscriptions and outbound connections through Anti-DPI</string>
+    <string name="antidpi_enabled_summary">Auto-start before connecting or updating subscriptions, auto-stop on disconnect</string>
     <string name="antidpi_auto_select_title">Automatic best strategy selection</string>
-    <string name="antidpi_auto_select_summary">Pick the best Golden strategy (T1–T45) automatically when needed</string>
-    <string name="antidpi_auto_pick_now_title">Find best Golden strategy now</string>
-    <string name="antidpi_auto_pick_now_summary">Tests all 45 Golden strategies in parallel batches against your subscriptions</string>
-    <string name="antidpi_strategy_title">Manual strategy selection (Golden)</string>
+    <string name="antidpi_auto_select_summary">Pick the best strategy (T1–T45) automatically when needed</string>
+    <string name="antidpi_auto_pick_now_title">Find best strategy now</string>
+    <string name="antidpi_auto_pick_now_summary">Tests all 45 strategies in parallel batches against your subscriptions</string>
+    <string name="antidpi_strategy_title">Manual strategy selection</string>
     <string name="antidpi_wireless_pair_title">Pair via Wireless Debugging</string>
     <string name="antidpi_wireless_pair_summary">Android 11+: enable Wireless Debugging and enter the 6-digit pairing code</string>
     <string name="antidpi_activate_title">Activate network module</string>
