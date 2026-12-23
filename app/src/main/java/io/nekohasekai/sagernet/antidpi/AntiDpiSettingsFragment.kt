@@ -164,6 +164,7 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
 
     override fun onResume() {
         super.onResume()
+        AntiDpiEngine.onSettingsVisible(requireContext())
         handler.post(refreshTick)
     }
 
@@ -202,7 +203,11 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         val lines = buildString {
             append(if (s.running) "Работает: ${s.activeProfile} · 127.0.0.1:${s.port}" else "Остановлен (${s.proxyState})")
             append('\n')
-            append(if (s.moduleActive) "Модуль: активен (UID 2000 TAP)" else "Модуль: не активирован · ${s.adbStatus}")
+            append(when {
+                s.workerActive -> "Модуль: активен (UID 2000 TAP)"
+                s.paired -> "Модуль: остановлен (сопряжение сохранено — нужен Wi-Fi или USB)"
+                else -> "Модуль: не активирован · ${s.adbStatus}"
+            })
             if (s.proxyFailure.isNotBlank()) {
                 append("\nОшибка: ").append(s.proxyFailure)
             }

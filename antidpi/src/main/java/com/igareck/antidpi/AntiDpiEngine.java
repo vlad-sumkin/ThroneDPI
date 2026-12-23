@@ -38,6 +38,7 @@ public final class AntiDpiEngine {
         public final boolean running;
         public final boolean paired;
         public final boolean moduleActive;
+        public final boolean workerActive;
         public final boolean adbBusy;
         public final int port;
         public final String activeProfile;
@@ -47,12 +48,13 @@ public final class AntiDpiEngine {
         public final String adbDetail;
         public final int pairPort;
 
-        Status(boolean running, boolean paired, boolean moduleActive, boolean adbBusy,
+        Status(boolean running, boolean paired, boolean moduleActive, boolean workerActive, boolean adbBusy,
                int port, String activeProfile, String proxyState, String proxyFailure,
                String adbStatus, String adbDetail, int pairPort) {
             this.running = running;
             this.paired = paired;
             this.moduleActive = moduleActive;
+            this.workerActive = workerActive;
             this.adbBusy = adbBusy;
             this.port = port;
             this.activeProfile = activeProfile;
@@ -69,6 +71,11 @@ public final class AntiDpiEngine {
         AppIdentity.init(app);
         AppLog.init(app);
         EmbeddedAdb.init(app);
+        ServiceRestoration.initialize(app);
+    }
+
+    public static void onSettingsVisible(Context context) {
+        ServiceRestoration.visible(context.getApplicationContext());
     }
 
     public static Status status() {
@@ -76,6 +83,7 @@ public final class AntiDpiEngine {
             ProxyService.running,
             EmbeddedAdb.paired(),
             PacketBridge.permitted(),
+            PacketBridge.hasActiveWorker(),
             EmbeddedAdb.busy(),
             ProxyService.activePort,
             ProxyService.activeId,
