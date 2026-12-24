@@ -6,6 +6,7 @@ import io.nekohasekai.sagernet.outbound.Outbound
 import io.nekohasekai.sagernet.outbound.OutboundFactory
 import io.nekohasekai.sagernet.outbound.QtStrings
 import io.nekohasekai.sagernet.outbound.common.DnsTunnels
+import io.nekohasekai.sagernet.outbound.common.TLS_FRAGMENT_SEGMENT
 import io.nekohasekai.sagernet.outbound.common.TLS_UNSAFE_FINGERPRINT
 import io.nekohasekai.sagernet.outbound.common.setXrayDialerProxy
 import io.nekohasekai.sagernet.outbound.common.stripXrayDialerState
@@ -284,7 +285,7 @@ object ProfileImport {
         val pem = QtStrings.trimmed(sub.string("certificate").replace("\r", ""))
         if (pem.isNotEmpty()) tls["certificate"] = pem
         // anti_dpi splits the ClientHello across segments, as the deep link's tag 0x0A does.
-        if (sub.bool("anti_dpi")) tls["fragment"] = true
+        if (sub.bool("anti_dpi")) tls["fragment"] = TLS_FRAGMENT_SEGMENT
         val profile = QtStrings.trimmed(sub.string("tls_profile"))
         if (profile.isNotEmpty() && profile.lowercase() !in TrustTunnel.TLS_PROFILES) {
             ParseDiag.warn("tls_profile", vtr(R.string.validation_import_tt_tls_profile), profile)
@@ -550,6 +551,15 @@ object ProfileImport {
         return s.reality.fingerprint.lowercase() == TLS_UNSAFE_FINGERPRINT || differs(reality, "fingerprint", s.reality.fingerprint) ||
             differs(reality, keyField, s.reality.password) || differs(reality, "shortId", s.reality.shortId) ||
             differs(reality, "mldsa65Verify", s.reality.mldsa65Verify)
+    }
+
+    /** adoptXrayXDriveFront (SubscriptionParser.cpp): Xray dials the storage at the VLESS address unless the stream names one; Throne keeps such a front in the stream only. */
+    private fun adoptXrayXDriveFront(typed: XrayVless) {
+        val xdrive = typed.streamSetting.xdrive
+        val storage = xdrive.storageHost()
+        if (typed.streamSetting.network != "xdrive" || xdrive.frontAddress.isNotEmpty() || storage.isEmpty() || typed.server == storage) return
+        xdrive.frontAddress = typed.server
+        xdrive.frontPort = typed.serverPort
     }
 
     private class Parser(
@@ -911,6 +921,7 @@ object ProfileImport {
                 if (normalized != null) {
                     val vless = XrayVless()
                     if (guarded(issues) { vless.parseFromJson(normalized) } && vless.getXrayStream().network in xrayNetworks) {
+                        adoptXrayXDriveFront(vless)
                         val unmodelled = xrayUnmodelledKeys(out)
                         val checked = ArrayList<Issue>()
                         if (unmodelled.isNotEmpty()) {
