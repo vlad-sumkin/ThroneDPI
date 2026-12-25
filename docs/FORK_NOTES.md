@@ -25,6 +25,7 @@ Configured in `vlad-sumkin/ThroneDPI` repository secrets using the reusable `Lyc
 - `SIGNING_KEY_PASSWORD`
 
 ## Verified Status
-- First **signed** GitHub Release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.1.2-dpi.8 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/51317197478)
-  - Assets: `Throne-2.1.2-arm64-v8a.apk`, `Throne-2.1.2-armeabi-v7a.apk`, `Throne-2.1.2-x86_64.apk`, `SHA256SUMS`, `throne-update.json`
-  - Built & signed cleanly with `Lycurgus Mods` (`lycurgus.p12`, alias `lycurgus`); includes `profiles.json`, `VpnService` `usedAllowList` fix, auto start/stop on connect & subscriptions, and clean UI without "Golden".
+- Latest signed release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.1.2-dpi.14 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/51766818825, `versionCode=116014`)
+  - Includes: 2-stage TLS SNI tournament + Top-5 picker, Wi-Fi/Mobile strategy memory, subscription failover, quick check, QUIC `Q1`–`Q5`, battery optimization row (AntiDPI v2.2), post-reboot Wi-Fi recovery, auto start/stop on connect & subscriptions, and upstream `sing-box beta.5` / `xray 26.12.22`.
+  - Upstream sync (`upstream-sync.yml`): daily `schedule` now tracks **only** new stable release tags (`releases/latest`) from `throneproj/ThroneForAndroid`.
+  - Repo description & Russian `README.md` published on GitHub.
