@@ -458,6 +458,12 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var antiDpiEnabled by configurationStore.boolean("anti_dpi_enabled") { false }
     var antiDpiAutoSelect by configurationStore.boolean("anti_dpi_auto_select") { true }
     var antiDpiStrategy by configurationStore.string("anti_dpi_strategy") { "T1" }
+    var antiDpiStrategyWifi by configurationStore.string("anti_dpi_strategy_wifi") { "" }
+    var antiDpiStrategyMobile by configurationStore.string("anti_dpi_strategy_mobile") { "" }
+    var antiDpiQuicProfile by configurationStore.string("anti_dpi_quic_profile") { "Q1" }
+    var antiDpiTopStrategies by configurationStore.string("anti_dpi_top_strategies") { "" }
+    var antiDpiLastProbeAt by configurationStore.long("anti_dpi_last_probe_at") { 0L }
+    var antiDpiLastProbeNetwork by configurationStore.string("anti_dpi_last_probe_network") { "" }
     var antiDpiPort by configurationStore.stringToInt("anti_dpi_port") { 1080 }
     var antiDpiUdp by configurationStore.boolean("anti_dpi_udp") { false }
 

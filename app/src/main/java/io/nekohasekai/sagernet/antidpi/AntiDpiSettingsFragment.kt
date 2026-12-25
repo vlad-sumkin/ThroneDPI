@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -23,16 +22,21 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.preference.EditTextPreferenceModifiers
 import io.nekohasekai.sagernet.ktx.needReload
 import io.nekohasekai.sagernet.ui.settings.SettingsScreenFragment
+import io.nekohasekai.sagernet.utils.BatteryOptimizations
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
-/** Settings › ANTI-DPI: enable toggle, Golden strategy picker (manual & auto), and ADB activation. */
+/** Settings › ANTI-DPI: lifecycle toggle, 2-stage tournament picker, top-5 results, QUIC profile, and ADB setup. */
 class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
 
     private val handler = Handler(Looper.getMainLooper())
     private var statusPref: Preference? = null
     private var strategyPref: ListPreference? = null
-    private var autoPickJob: Job? = null
+    private var quicPref: ListPreference? = null
+    private var batteryPref: Preference? = null
+    private var activeJob: Job? = null
 
     private val refreshTick = object : Runnable {
         override fun run() {
@@ -47,31 +51,39 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         val enabled = pref<SwitchPreference>("anti_dpi_enabled")
         val autoSelect = pref<SwitchPreference>("anti_dpi_auto_select")
         val autoPickNow = pref<Preference>("anti_dpi_auto_pick_now")
+        val quickCheck = pref<Preference>("anti_dpi_quick_check")
+        val lastTop = pref<Preference>("anti_dpi_last_top")
         val strategy = pref<ListPreference>("anti_dpi_strategy")
-        strategyPref = strategy
         val port = pref<EditTextPreference>("anti_dpi_port")
         val udp = pref<SwitchPreference>("anti_dpi_udp")
+        val quic = pref<ListPreference>("anti_dpi_quic_profile")
         val pair = pref<Preference>("anti_dpi_wireless_pair")
         val activate = pref<Preference>("anti_dpi_activate")
         val usb = pref<Preference>("anti_dpi_usb_activate")
+        val battery = pref<Preference>("anti_dpi_battery")
         val restart = pref<Preference>("anti_dpi_restart")
+        strategyPref = strategy
+        quicPref = quic
+        batteryPref = battery
 
-        populateGoldenStrategies(strategy)
+        populateStrategies(strategy)
+        populateQuicProfiles(quic)
         strategy.isEnabled = !DataStore.antiDpiAutoSelect
+        quic.isEnabled = DataStore.antiDpiUdp
 
         enabled.setOnPreferenceChangeListener { _, newValue ->
             val on = newValue as Boolean
             if (on) {
                 if (!AntiDpiEngine.isModulePermitted()) {
-                    toastText("Сначала активируйте модуль Anti-DPI (Wi-Fi или USB ADB)")
+                    toastText(getString(R.string.antidpi_err_need_activation))
                     return@setOnPreferenceChangeListener false
                 }
                 if (DataStore.antiDpiAutoSelect) {
-                    runAutoPickDialog()
+                    confirmThenRunAutoPick()
                 } else if (DataStore.serviceState.connected) {
-                    AntiDpiManager.start(requireContext(), DataStore.antiDpiStrategy)
+                    AntiDpiManager.start(requireContext(), AntiDpiManager.currentStrategy(requireContext()))
                 } else {
-                    toastText("Anti-DPI включён и запустится автоматически при подключении или обновлении подписок")
+                    toastText(getString(R.string.antidpi_enabled_deferred))
                 }
             } else {
                 AntiDpiManager.stop(requireContext())
@@ -84,25 +96,35 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         autoSelect.setOnPreferenceChangeListener { _, newValue ->
             val auto = newValue as Boolean
             strategy.isEnabled = !auto
-            if (auto && DataStore.antiDpiEnabled && AntiDpiEngine.isModulePermitted()) {
-                runAutoPickDialog()
+            if (auto && DataStore.antiDpiEnabled && AntiDpiEngine.hasActiveWorker()) {
+                confirmThenRunAutoPick()
             }
             true
         }
 
         autoPickNow.setOnPreferenceClickListener {
-            runAutoPickDialog()
+            confirmThenRunAutoPick()
+            true
+        }
+
+        quickCheck.setOnPreferenceClickListener {
+            runQuickCheckDialog()
+            true
+        }
+
+        lastTop.setOnPreferenceClickListener {
+            val saved = AntiDpiManager.loadTopStrategies()
+            if (saved.isEmpty()) {
+                toastText(getString(R.string.antidpi_top_empty))
+            } else {
+                showTopStrategiesDialog(saved, baseline = null, networkKey = DataStore.antiDpiLastProbeNetwork.ifBlank { AntiDpiManager.detectNetworkKey(requireContext()) })
+            }
             true
         }
 
         strategy.setOnPreferenceChangeListener { _, newValue ->
             val chosen = newValue?.toString().orEmpty().ifBlank { "T1" }
-            DataStore.antiDpiStrategy = chosen
-            updateStrategySummary(strategy, chosen)
-            if (DataStore.antiDpiEnabled && AntiDpiEngine.isModulePermitted()) {
-                AntiDpiManager.start(requireContext(), chosen)
-                needReload()
-            }
+            applyStrategy(chosen)
             true
         }
 
@@ -110,51 +132,60 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         port.setOnPreferenceChangeListener { _, newValue ->
             val parsed = newValue?.toString()?.trim()?.toIntOrNull()
             if (parsed == null || parsed !in 1024..65535) {
-                toastText("Порт должен быть от 1024 до 65535")
+                toastText(getString(R.string.antidpi_err_port))
                 return@setOnPreferenceChangeListener false
             }
-            if (DataStore.antiDpiEnabled && AntiDpiEngine.isModulePermitted()) {
-                AntiDpiManager.start(requireContext(), DataStore.antiDpiStrategy)
+            if (DataStore.antiDpiEnabled && AntiDpiEngine.isRunning()) {
+                AntiDpiManager.start(requireContext(), AntiDpiManager.currentStrategy(requireContext()))
             }
             needReload()
             true
         }
 
-        udp.setOnPreferenceChangeListener { _, _ ->
-            if (DataStore.antiDpiEnabled && AntiDpiEngine.isModulePermitted()) {
-                handler.postDelayed({ AntiDpiManager.start(requireContext(), DataStore.antiDpiStrategy) }, 150L)
+        udp.setOnPreferenceChangeListener { _, newValue ->
+            val on = newValue as Boolean
+            quic.isEnabled = on
+            if (DataStore.antiDpiEnabled && AntiDpiEngine.isRunning()) {
+                handler.postDelayed({ AntiDpiManager.start(requireContext(), AntiDpiManager.currentStrategy(requireContext())) }, 150L)
             }
             needReload()
             true
         }
 
-        pair.setOnPreferenceClickListener {
-            showWirelessPairingDialog()
+        quic.setOnPreferenceChangeListener { _, newValue ->
+            val profile = newValue?.toString().orEmpty().ifBlank { "Q1" }
+            DataStore.antiDpiQuicProfile = profile
+            quic.summary = quicLabel(profile)
+            if (DataStore.antiDpiEnabled && DataStore.antiDpiUdp && AntiDpiEngine.isRunning()) {
+                AntiDpiManager.start(requireContext(), AntiDpiManager.currentStrategy(requireContext()))
+                needReload()
+            }
             true
         }
 
+        pair.setOnPreferenceClickListener { showWirelessPairingDialog(); true }
         activate.setOnPreferenceClickListener {
             if (!AntiDpiEngine.isPaired()) {
-                toastText("Сначала выполните сопряжение по Wi-Fi или активацию по USB")
+                toastText(getString(R.string.antidpi_err_need_pair))
             } else {
                 AntiDpiEngine.activateModule(requireContext())
-                toastText("Запускаю сетевой модуль Anti-DPI…")
+                toastText(getString(R.string.antidpi_activate_started))
             }
             true
         }
-
-        usb.setOnPreferenceClickListener {
-            showUsbActivationDialog()
+        usb.setOnPreferenceClickListener { showUsbActivationDialog(); true }
+        battery.setOnPreferenceClickListener {
+            BatteryOptimizations.launch(requireContext(), BatteryOptimizations.actionIntent(requireContext()))
             true
         }
-
         restart.setOnPreferenceClickListener {
             if (!AntiDpiEngine.isModulePermitted()) {
-                toastText("Модуль не активирован — сначала выполните активацию")
+                toastText(getString(R.string.antidpi_err_need_activation))
             } else {
-                AntiDpiManager.start(requireContext(), DataStore.antiDpiStrategy)
+                val active = AntiDpiManager.currentStrategy(requireContext())
+                AntiDpiManager.start(requireContext(), active)
                 needReload()
-                toastText("Перезапуск Anti-DPI (${DataStore.antiDpiStrategy})…")
+                toastText(getString(R.string.antidpi_restarting, active))
             }
             true
         }
@@ -177,82 +208,191 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         handler.removeCallbacks(refreshTick)
         statusPref = null
         strategyPref = null
+        quicPref = null
+        batteryPref = null
         super.onDestroyView()
     }
 
-    private fun populateGoldenStrategies(pref: ListPreference) {
-        val golden = AntiDpiEngine.goldenStrategies(requireContext())
-        pref.entries = golden.map { "${it.id} [${it.processing}] — ${it.name}" }.toTypedArray()
-        pref.entryValues = golden.map { it.id }.toTypedArray()
-        val current = DataStore.antiDpiStrategy.ifBlank { "T1" }
+    private fun applyStrategy(id: String) {
+        AntiDpiManager.saveStrategyForCurrentNetwork(requireContext(), id)
+        strategyPref?.value = id
+        strategyPref?.let { updateStrategySummary(it, id) }
+        if (DataStore.antiDpiEnabled && AntiDpiEngine.hasActiveWorker() && (DataStore.serviceState.connected || AntiDpiEngine.isRunning())) {
+            AntiDpiManager.start(requireContext(), id)
+            needReload()
+        }
+        toastText(getString(R.string.antidpi_strategy_applied, id, networkLabel(AntiDpiManager.detectNetworkKey(requireContext()))))
+    }
+
+    private fun populateStrategies(pref: ListPreference) {
+        val list = AntiDpiEngine.goldenStrategies(requireContext())
+        pref.entries = list.map { "${it.id} [${it.processing}] — ${it.name}" }.toTypedArray()
+        pref.entryValues = list.map { it.id }.toTypedArray()
+        val current = AntiDpiManager.currentStrategy(requireContext())
         pref.value = current
         updateStrategySummary(pref, current)
     }
 
+    private fun populateQuicProfiles(pref: ListPreference) {
+        val ids = listOf("Q1", "Q2", "Q3", "Q4", "Q5")
+        pref.entries = ids.map(::quicLabel).toTypedArray()
+        pref.entryValues = ids.toTypedArray()
+        val current = AntiDpiManager.effectiveQuic()
+        pref.value = current
+        pref.summary = quicLabel(current)
+    }
+
+    private fun quicLabel(id: String): String = when (id) {
+        "Q2" -> getString(R.string.antidpi_quic_q2)
+        "Q3" -> getString(R.string.antidpi_quic_q3)
+        "Q4" -> getString(R.string.antidpi_quic_q4)
+        "Q5" -> getString(R.string.antidpi_quic_q5)
+        else -> getString(R.string.antidpi_quic_q1)
+    }
+
+    private fun networkLabel(key: String): String = when (key) {
+        AntiDpiManager.NET_WIFI -> getString(R.string.antidpi_net_wifi)
+        AntiDpiManager.NET_MOBILE -> getString(R.string.antidpi_net_mobile)
+        else -> getString(R.string.antidpi_net_other)
+    }
+
     private fun updateStrategySummary(pref: ListPreference, id: String) {
         val info = AntiDpiEngine.findStrategy(requireContext(), id)
-        pref.summary = if (info != null) {
-            "${info.id} [${info.processing}] · ${info.name}"
-        } else {
-            id
-        }
+        pref.summary = if (info != null) "${info.id} [${info.processing}] · ${info.name}" else id
     }
 
     private fun updateStatus() {
         val s = AntiDpiEngine.status()
+        val netKey = AntiDpiManager.detectNetworkKey(requireContext())
+        val currentId = AntiDpiManager.currentStrategy(requireContext())
         val lines = buildString {
-            append(if (s.running) "Работает: ${s.activeProfile} · 127.0.0.1:${s.port}" else "Остановлен (${s.proxyState})")
+            append(
+                if (s.running) getString(R.string.antidpi_status_running, s.activeProfile, s.port)
+                else getString(R.string.antidpi_status_stopped, s.proxyState)
+            )
             append('\n')
-            append(when {
-                s.workerActive -> "Модуль: активен (UID 2000 TAP)"
-                s.paired -> "Модуль: остановлен (сопряжение сохранено — нужен Wi-Fi или USB)"
-                else -> "Модуль: не активирован · ${s.adbStatus}"
-            })
+            append(
+                when {
+                    s.workerActive -> getString(R.string.antidpi_status_worker_active)
+                    s.paired -> getString(R.string.antidpi_status_worker_saved)
+                    else -> getString(R.string.antidpi_status_worker_off, s.adbStatus)
+                }
+            )
+            append('\n')
+            append(getString(R.string.antidpi_status_network, networkLabel(netKey), currentId))
+            val lastAt = DataStore.antiDpiLastProbeAt
+            if (lastAt > 0L) {
+                val formatted = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(lastAt))
+                append('\n')
+                append(getString(R.string.antidpi_status_last_probe, formatted, networkLabel(DataStore.antiDpiLastProbeNetwork)))
+            }
             if (s.proxyFailure.isNotBlank()) {
-                append("\nОшибка: ").append(s.proxyFailure)
+                append('\n')
+                append(getString(R.string.antidpi_status_error, s.proxyFailure))
             }
         }
         statusPref?.summary = lines
-        strategyPref?.let { updateStrategySummary(it, DataStore.antiDpiStrategy) }
+        strategyPref?.let { updateStrategySummary(it, currentId) }
+        batteryPref?.summary = when (BatteryOptimizations.state(requireContext())) {
+            BatteryOptimizations.State.UNRESTRICTED -> getString(R.string.antidpi_battery_unrestricted)
+            BatteryOptimizations.State.RESTRICTED -> getString(R.string.antidpi_battery_restricted)
+            BatteryOptimizations.State.OPTIMIZED -> getString(R.string.antidpi_battery_optimized)
+        }
+    }
+
+    private fun confirmThenRunAutoPick() {
+        if (activeJob?.isActive == true) return
+        if (DataStore.serviceState.connected) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.antidpi_vpn_warn_title)
+                .setMessage(R.string.antidpi_vpn_warn_msg)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ -> runAutoPickDialog() }
+                .show()
+        } else {
+            runAutoPickDialog()
+        }
     }
 
     private fun runAutoPickDialog() {
-        if (autoPickJob?.isActive == true) return
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Автоподбор стратегии")
-            .setMessage("Подготовка проверки 45 стратегий (T1–T45)…")
+            .setTitle(R.string.antidpi_pick_title)
+            .setMessage(R.string.antidpi_pick_preparing)
             .setCancelable(false)
-            .setNegativeButton("Отмена") { _, _ ->
+            .setNegativeButton(android.R.string.cancel) { _, _ ->
                 AntiDpiManager.cancelAutoPick()
-                autoPickJob?.cancel()
+                activeJob?.cancel()
             }
             .show()
 
-        autoPickJob = viewLifecycleOwner.lifecycleScope.launch {
-            val result = AntiDpiManager.autoPickBestGolden(requireContext()) { p ->
+        activeJob = viewLifecycleOwner.lifecycleScope.launch {
+            val result = AntiDpiManager.runTournament(requireContext()) { p ->
                 handler.post {
                     val bestText = p.currentBest?.let {
-                        val ms = if (it.medianLatencyMs == Long.MAX_VALUE) "—" else "${it.medianLatencyMs} ms"
-                        "\nЛучшая: ${it.id} (${it.passed}/${p.currentBest.total}, $ms)"
+                        "\n" + getString(R.string.antidpi_pick_best, it.id, it.passed, it.total, fmtMs(it.medianLatencyMs))
                     }.orEmpty()
-                    dialog.setMessage("Батч ${p.batchIndex}/${p.totalBatches} · проверено ${p.testedCount}/${p.totalCount}$bestText")
+                    dialog.setMessage(getString(R.string.antidpi_pick_progress, p.stage, p.batchIndex, p.totalBatches, p.testedCount, p.totalCount) + bestText)
                 }
             }
             dialog.dismiss()
-            result.onSuccess { winner ->
-                strategyPref?.value = winner.id
+            result.onSuccess { tr ->
+                strategyPref?.value = tr.winner.id
                 updateStatus()
-                val ms = if (winner.medianLatencyMs == Long.MAX_VALUE) "—" else "${winner.medianLatencyMs} ms"
-                MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Подбор завершён")
-                    .setMessage("Лучшая стратегия: ${winner.id}\n${winner.name}\n\nРезультат: ${winner.passed}/${winner.total} · $ms")
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                showTopStrategiesDialog(tr.ranked, tr.baseline, tr.networkKey)
             }.onFailure { err ->
-                toastText(err.message ?: "Ошибка автоподбора")
+                toastText(err.message ?: getString(R.string.antidpi_err_no_results))
                 updateStatus()
             }
         }
+    }
+
+    private fun runQuickCheckDialog() {
+        if (activeJob?.isActive == true) return
+        val currentId = AntiDpiManager.currentStrategy(requireContext())
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.antidpi_quick_title, currentId))
+            .setMessage(getString(R.string.antidpi_quick_running, currentId))
+            .setCancelable(false)
+            .show()
+        activeJob = viewLifecycleOwner.lifecycleScope.launch {
+            val res = AntiDpiManager.checkCurrentStrategy(requireContext())
+            dialog.dismiss()
+            res.onSuccess { q ->
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(getString(R.string.antidpi_quick_title, q.strategy.id))
+                    .setMessage(
+                        getString(
+                            R.string.antidpi_quick_msg,
+                            q.baseline.passed, q.baseline.total, fmtMs(q.baseline.medianLatencyMs),
+                            q.strategy.id, q.strategy.passed, q.strategy.total, fmtMs(q.strategy.medianLatencyMs),
+                        )
+                    )
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }.onFailure { toastText(it.message ?: getString(R.string.antidpi_err_no_results)) }
+        }
+    }
+
+    private fun showTopStrategiesDialog(
+        ranked: List<AntiDpiManager.StrategyScore>,
+        baseline: AntiDpiManager.StrategyScore?,
+        networkKey: String,
+    ) {
+        val header = baseline?.let {
+            getString(R.string.antidpi_top_baseline, it.passed, it.total, fmtMs(it.medianLatencyMs)) + "\n\n"
+        }.orEmpty()
+        val items = ranked.mapIndexed { idx, s ->
+            val pct = if (s.total > 0) (s.passed * 100 / s.total) else 0
+            val jitter = if (s.jitterMs > 0 && s.jitterMs < Long.MAX_VALUE) " ±${s.jitterMs}ms" else ""
+            "#${idx + 1} ${s.id} · ${s.passed}/${s.total} ($pct%) · ${fmtMs(s.medianLatencyMs)}$jitter"
+        }.toTypedArray()
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.antidpi_top_title, networkLabel(networkKey)))
+            .setItems(items) { _, which -> applyStrategy(ranked[which].id) }
+            .setPositiveButton(android.R.string.ok, null)
+            .also { if (header.isNotEmpty()) toastText(header.trim()) }
+            .show()
     }
 
     private fun showWirelessPairingDialog() {
@@ -260,25 +400,23 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         AntiDpiEngine.startWirelessPairing(ctx)
         val input = EditText(ctx).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "6 цифр из окна сопряжения Android"
+            hint = getString(R.string.antidpi_pair_hint)
         }
         MaterialAlertDialogBuilder(ctx)
-            .setTitle("Беспроводная отладка")
-            .setMessage("1. Откройте «Для разработчиков → Отладка по Wi-Fi».\n2. Нажмите «Сопряжение с помощью кода».\n3. Введите 6-значный код здесь (или прямо в уведомлении).")
+            .setTitle(R.string.antidpi_pair_title)
+            .setMessage(R.string.antidpi_pair_msg)
             .setView(input)
-            .setNeutralButton("Открыть настройки") { _, _ ->
+            .setNeutralButton(R.string.antidpi_pair_open_settings) { _, _ ->
                 runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
             }
-            .setNegativeButton("Отмена") { _, _ ->
-                AntiDpiEngine.cancelActivation(ctx)
-            }
-            .setPositiveButton("Сопрячь") { _, _ ->
+            .setNegativeButton(android.R.string.cancel) { _, _ -> AntiDpiEngine.cancelActivation(ctx) }
+            .setPositiveButton(R.string.antidpi_pair_button) { _, _ ->
                 val code = input.text?.toString()?.trim().orEmpty()
                 if (code.length != 6) {
-                    toastText("Введите ровно 6 цифр")
+                    toastText(getString(R.string.antidpi_err_code))
                 } else {
                     AntiDpiEngine.submitPairingCode(ctx, AntiDpiEngine.status().pairPort, code)
-                    toastText("Выполняю сопряжение и активацию…")
+                    toastText(getString(R.string.antidpi_pair_started))
                 }
             }
             .show()
@@ -290,18 +428,20 @@ class AntiDpiSettingsFragment : SettingsScreenFragment(R.xml.settings_antidpi) {
         val winCmd = AntiDpiEngine.usbActivationCommand(true)
         AntiDpiEngine.waitForUsbActivation(ctx)
         MaterialAlertDialogBuilder(ctx)
-            .setTitle("Активация через USB ADB")
-            .setMessage("Выполните на ПК (ожидание 3 минуты):\n\nLinux/macOS:\n$unixCmd\n\nWindows:\n$winCmd")
-            .setNeutralButton("Копировать Unix") { _, _ -> copyText(unixCmd) }
-            .setPositiveButton("Копировать Win") { _, _ -> copyText(winCmd) }
-            .setNegativeButton("Отмена") { _, _ -> AntiDpiEngine.cancelActivation(ctx) }
+            .setTitle(R.string.antidpi_usb_title)
+            .setMessage(getString(R.string.antidpi_usb_msg, unixCmd, winCmd))
+            .setNeutralButton(R.string.antidpi_copy_unix) { _, _ -> copyText(unixCmd) }
+            .setPositiveButton(R.string.antidpi_copy_win) { _, _ -> copyText(winCmd) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> AntiDpiEngine.cancelActivation(ctx) }
             .show()
     }
+
+    private fun fmtMs(ms: Long): String = if (ms == Long.MAX_VALUE) "—" else "${ms} ms"
 
     private fun copyText(text: String) {
         val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("ADB command", text))
-        toastText("Команда скопирована")
+        toastText(getString(R.string.antidpi_copied))
     }
 
     private fun toastText(text: String) {

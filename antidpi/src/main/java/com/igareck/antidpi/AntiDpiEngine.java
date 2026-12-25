@@ -107,6 +107,10 @@ public final class AntiDpiEngine {
         return PacketBridge.permitted();
     }
 
+    public static boolean hasActiveWorker() {
+        return PacketBridge.hasActiveWorker();
+    }
+
     public static boolean isPaired() {
         return EmbeddedAdb.paired();
     }
@@ -153,14 +157,19 @@ public final class AntiDpiEngine {
     }
 
     public static void startProxy(Context context, String profileId, int port, boolean udp) {
+        startProxy(context, profileId, port, udp, udp ? "Q1" : "OFF");
+    }
+
+    public static void startProxy(Context context, String profileId, int port, boolean udp, String quicProfile) {
         AppIdentity.init(context);
+        String quic = udp ? (quicProfile != null && quicProfile.matches("Q[1-5]") ? quicProfile : "Q1") : "OFF";
         Intent intent = new Intent(context, ProxyService.class)
             .setAction(ProxyService.START)
             .putExtra("profile", profileId)
             .putExtra("port", port)
             .putExtra("verbose", false)
             .putExtra("udp", udp)
-            .putExtra("quic", udp ? "Q1" : "OFF")
+            .putExtra("quic", quic)
             .putExtra("discord", "D0");
         startFg(context, intent);
     }

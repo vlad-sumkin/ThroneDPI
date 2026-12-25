@@ -18,10 +18,13 @@ Fork of `throneproj/ThroneForAndroid` (`vlad-sumkin/ThroneDPI`, package `com.nb4
 - **ThroneDPI-owned package**: `app/src/main/java/io/nekohasekai/sagernet/antidpi/` (`AntiDpiManager.kt`, `AntiDpiConfigPatcher.kt`, `AntiDpiSettingsFragment.kt`).
 
 ## Release Signing Secrets (GitHub Actions)
-To publish signed APKs with `throne-update.json` for in-app auto-updates, configure these repository secrets in `vlad-sumkin/ThroneDPI`:
-- `SIGNING_KEYSTORE_B64` (base64-encoded release `.jks`/`.keystore`)
+Configured in `vlad-sumkin/ThroneDPI` repository secrets using the reusable `Lycurgus Mods` RSA 2048-bit certificate (valid `2023-12-31` → `2048-12-24`, SHA-256 `53:59:42:96:24:0D:17:C5:76:00:54:B9:73:90:C5:DA:6E:2D:B4:A1:08:D4:58:5B:EC:2A:D3:8A:AE:7E:53:A0`), converted locally to PKCS12 (`lycurgus.p12`, alias `lycurgus`, stored outside git in `~/.config/android-signing/lycurgus/` with `chmod 600`; reusable helper `~/.config/android-signing/upload-github-secrets.py`):
+- `SIGNING_KEYSTORE_B64`
 - `SIGNING_STORE_PASSWORD`
 - `SIGNING_KEY_ALIAS`
 - `SIGNING_KEY_PASSWORD`
 
-Until those secrets are set, `upstream-sync.yml` uploads unsigned APKs as workflow artifacts only.
+## Verified Status
+- First **signed** GitHub Release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.1.2-dpi.8 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/51317197478)
+  - Assets: `Throne-2.1.2-arm64-v8a.apk`, `Throne-2.1.2-armeabi-v7a.apk`, `Throne-2.1.2-x86_64.apk`, `SHA256SUMS`, `throne-update.json`
+  - Built & signed cleanly with `Lycurgus Mods` (`lycurgus.p12`, alias `lycurgus`); includes `profiles.json`, `VpnService` `usedAllowList` fix, auto start/stop on connect & subscriptions, and clean UI without "Golden".

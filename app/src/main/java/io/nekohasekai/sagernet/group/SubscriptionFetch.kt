@@ -89,7 +89,10 @@ object SubscriptionFetch {
         return URL.replace(redacted) { hostOf(it.value) }
     }
 
-    private fun request(url: String, identity: RequestIdentity): Result = AntiDpiManager.withSubscriptionLease(app) {
+    private fun request(url: String, identity: RequestIdentity): Result = AntiDpiManager.withSubscriptionLease(
+        app,
+        isRetryableError = { it.error != null && !it.hwid.refused() && !it.error.contains("HTTP 40") },
+    ) {
         val response = httpGet(
             url,
             HttpGetOptions(

@@ -24,6 +24,18 @@
             app:persistent="false"
             app:summary="@string/antidpi_auto_pick_now_summary"
             app:title="@string/antidpi_auto_pick_now_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_speed_24"
+            app:key="anti_dpi_quick_check"
+            app:persistent="false"
+            app:summary="@string/antidpi_quick_check_summary"
+            app:title="@string/antidpi_quick_check_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_layers_24"
+            app:key="anti_dpi_last_top"
+            app:persistent="false"
+            app:summary="@string/antidpi_last_top_summary"
+            app:title="@string/antidpi_last_top_title" />
         <ListPreference
             app:defaultValue="T1"
             app:icon="@drawable/ic_baseline_tune_24"
@@ -50,6 +62,11 @@
             app:persistent="false"
             app:summary="@string/antidpi_usb_activate_summary"
             app:title="@string/antidpi_usb_activate_title" />
+        <Preference
+            app:icon="@drawable/ic_baseline_running_with_errors_24"
+            app:key="anti_dpi_battery"
+            app:persistent="false"
+            app:title="@string/antidpi_battery_title" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/antidpi_category_advanced">
@@ -63,6 +80,10 @@
             app:key="anti_dpi_udp"
             app:summary="@string/antidpi_udp_summary"
             app:title="@string/antidpi_udp_title" />
+        <ListPreference
+            app:defaultValue="Q1"
+            app:key="anti_dpi_quic_profile"
+            app:title="@string/antidpi_quic_title" />
         <Preference
             app:key="anti_dpi_restart"
             app:persistent="false"
