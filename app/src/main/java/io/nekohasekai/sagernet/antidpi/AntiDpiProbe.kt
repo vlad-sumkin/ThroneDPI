@@ -45,9 +45,8 @@ object AntiDpiProbe {
     )
 
     /** Permissive trust manager used ONLY to detect TLS ServerHello completion in DPI probes (never transfers data). */
-    @SuppressLint("CustomX509TrustManager")
     private val probeSslFactory by lazy {
-        val tm = object : X509TrustManager {
+        val tm = @SuppressLint("CustomX509TrustManager") object : X509TrustManager {
             @SuppressLint("TrustAllX509TrustManager")
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
             @SuppressLint("TrustAllX509TrustManager")
