@@ -40,50 +40,62 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Sync from throneproj/ThroneForAndroid
+      - name: Sync from throneproj/ThroneForAndroid (stable releases only)
         id: sync
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force_release }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git remote add upstream https://github.com/throneproj/ThroneForAndroid.git
-          git fetch --tags upstream main
-
-          NEW_COMMITS=$(git rev-list --count HEAD..upstream/main)
-          echo "New upstream commits: $NEW_COMMITS"
-
           MERGED=false
-          if [ "$NEW_COMMITS" -gt 0 ]; then
-            if git merge --no-edit upstream/main; then
-              # Preserve fork-specific package ID after upstream merges.
-              sed -i 's/^PACKAGE_NAME=.*/PACKAGE_NAME=com.nb4a.throne.dpi/' nb4a.properties
-              if ! git diff --quiet nb4a.properties; then
-                git add nb4a.properties
-                git commit --amend --no-edit
-              fi
-              git push origin HEAD:main
-              MERGED=true
-            else
-              CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ', ' -)
-              git merge --abort || true
-              echo "::error::Upstream merge conflict in: $CONFLICTS"
-              EXISTING=$(gh issue list --label upstream-conflict --state open --json number --jq '.[0].number // empty')
-              BODY="Automatic merge from \`throneproj/ThroneForAndroid\` hit conflicts in:\n\n\`$CONFLICTS\`\n\nRun: \`git fetch upstream && git merge upstream/main\` locally to resolve."
-              if [ -n "$EXISTING" ]; then
-                gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+            UPSTREAM_TAG=$(curl -fsSL \
+              -H "Accept: application/vnd.github+json" \
+              -H "User-Agent: ThroneDPI-Sync" \
+              https://api.github.com/repos/throneproj/ThroneForAndroid/releases/latest \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('tag_name','').strip())")
+            echo "Latest upstream stable release: ${UPSTREAM_TAG:-none}"
+
+            if [ -n "$UPSTREAM_TAG" ]; then
+              git remote add upstream https://github.com/throneproj/ThroneForAndroid.git
+              git fetch --tags upstream "refs/tags/$UPSTREAM_TAG:refs/tags/upstream-$UPSTREAM_TAG"
+
+              if git merge-base --is-ancestor "refs/tags/upstream-$UPSTREAM_TAG" HEAD; then
+                echo "Upstream release $UPSTREAM_TAG is already merged into HEAD."
               else
-                gh label create upstream-conflict --color d93f0b --description "Upstream sync merge conflict" || true
-                gh issue create --title "Upstream sync conflict" --label upstream-conflict --body "$(printf '%b' "$BODY")"
+                echo "Merging new upstream release tag $UPSTREAM_TAG..."
+                if git merge --no-edit "refs/tags/upstream-$UPSTREAM_TAG"; then
+                  # Preserve fork-specific package ID after upstream merges.
+                  sed -i 's/^PACKAGE_NAME=.*/PACKAGE_NAME=com.nb4a.throne.dpi/' nb4a.properties
+                  if ! git diff --quiet nb4a.properties; then
+                    git add nb4a.properties
+                    git commit --amend --no-edit
+                  fi
+                  git push origin HEAD:main
+                  MERGED=true
+                else
+                  CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ', ' -)
+                  git merge --abort || true
+                  echo "::error::Upstream merge conflict for $UPSTREAM_TAG in: $CONFLICTS"
+                  EXISTING=$(gh issue list --label upstream-conflict --state open --json number --jq '.[0].number // empty')
+                  BODY="Automatic merge of upstream release \`$UPSTREAM_TAG\` from \`throneproj/ThroneForAndroid\` hit conflicts in:\n\n\`$CONFLICTS\`\n\nRun: \`git fetch upstream --tags && git merge $UPSTREAM_TAG\` locally to resolve."
+                  if [ -n "$EXISTING" ]; then
+                    gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
+                  else
+                    gh label create upstream-conflict --color d93f0b --description "Upstream sync merge conflict" || true
+                    gh issue create --title "Upstream sync conflict ($UPSTREAM_TAG)" --label upstream-conflict --body "$(printf '%b' "$BODY")"
+                  fi
+                  exit 1
+                fi
               fi
-              exit 1
             fi
           fi
 
-          if [ "$MERGED" = "true" ] || [ "$FORCE" = "true" ] || [ "${{ github.event_name }}" = "push" ]; then
+          if [ "$MERGED" = "true" ] || [ "$FORCE" = "true" ] || [ "$EVENT" = "push" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_build=false" >> "$GITHUB_OUTPUT"
@@ -151,11 +163,11 @@ jobs:
           cat > "$RUNNER_TEMP/release.md" <<EOF
           ## ThroneDPI ${TAG}
 
-          Автоматическая сборка форка **ThroneDPI** на базе \`throneproj/ThroneForAndroid\` v${VERSION_NAME} со встроенным движком **Igareck AntiDPI** (\`nfqws2\` + Lua + lwIP/TAP, 45 Golden-стратегий \`T1\`–\`T45\` с автоподбором).
+          Автоматическая сборка форка **ThroneDPI** на базе \`throneproj/ThroneForAndroid\` v${VERSION_NAME} со встроенным движком **Igareck AntiDPI** (\`nfqws2\` + Lua + lwIP/TAP, 45 стратегий \`T1\`–\`T45\` с 2-этапным автоподбором).
 
           ### Что внутри
-          - Раздел настроек **ANTI-DPI** (включение, автоподбор лучшей Golden-стратегии, ручной выбор из списка \`T1\`–\`T45\`, активация через Беспроводную отладку / USB ADB)
-          - Маршрутизация всех подписок и подключений через локальный SOCKS5 Anti-DPI
+          - Раздел настроек **ANTI-DPI** (автозапуск/остановка, 2-этапный автоподбор по нодам TLS SNI и подпискам, топ-5 результатов, память Wi-Fi/LTE, QUIC Q1–Q5, оптимизация батареи, активация через Wi-Fi / USB ADB)
+          - Маршрутизация всех подписок и подключений через локальный SOCKS5 Anti-DPI с авто-fallback
           - Автообновления внутри приложения из \`vlad-sumkin/ThroneDPI\`
           EOF
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "ThroneDPI $TAG" --notes-file "$RUNNER_TEMP/release.md"
