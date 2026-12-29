@@ -31,6 +31,7 @@ import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearancePathProvider
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.bg.BaseService
+import io.nekohasekai.sagernet.bg.VpnAuthClient
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.ktx.*
@@ -42,6 +43,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -67,13 +70,19 @@ class StatsBar @JvmOverloads constructor(
     private lateinit var rxText: TextView
     private var exitText: TextView? = null
     private var lanText: TextView? = null
-    private var lanJob: Job? = null
+    private var pollJob: Job? = null
     private var statusLine: CharSequence = ""
     private var stateReported = false
     private val exitListener = { showExit() }
     @Suppress("unused")
     private lateinit var behavior: YourBehavior
     private var currentState = BaseService.State.Idle
+
+    /** The network that paused the service, "" when none did. */
+    private var pausedOn = ""
+
+    /** The bar shows while connected and while a network pauses the service. */
+    private val hasStatus: Boolean get() = currentState == BaseService.State.Connected || pausedOn.isNotEmpty()
     private var pendingTransition: Transition? = Transition.HideImmediate
     private var transitionJob: Job? = null
 
@@ -179,9 +188,13 @@ class StatsBar @JvmOverloads constructor(
         ExitIp.listener = exitListener
         showExit()
         val owner = context as? LifecycleOwner ?: return
-        // Polled: no public callback tells when the phone's own hotspot starts or stops.
-        lanJob = owner.lifecycleScope.launch {
+        pollJob = owner.lifecycleScope.launch {
             owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    VpnAuthClient.state.map { it?.connected.orEmpty() }.distinctUntilChanged()
+                        .collect { if (it.isNotEmpty()) ExitIp.tunnelUp() }
+                }
+                // Polled: no public callback tells when the phone's own hotspot starts or stops.
                 while (true) {
                     showLan()
                     delay(LAN_REFRESH_MS)
@@ -194,8 +207,8 @@ class StatsBar @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         if (ExitIp.listener === exitListener) ExitIp.listener = null
         if ((context as? Activity)?.isChangingConfigurations != true) ExitIp.clear()
-        lanJob?.cancel()
-        lanJob = null
+        pollJob?.cancel()
+        pollJob = null
         super.onDetachedFromWindow()
     }
 
@@ -262,12 +275,12 @@ class StatsBar @JvmOverloads constructor(
     // On TV the bar stays put: it holds the URL test and must stay reachable by D-pad.
     private fun updateHideOnScroll() {
         hideOnScroll = !SagerNet.isTv &&
-            !useExternalScrollDriver && allowShow && currentState == BaseService.State.Connected
+            !useExternalScrollDriver && allowShow && hasStatus
         isFocusable = shouldShow()
     }
 
     private fun shouldShow(): Boolean {
-        return allowShow && currentState == BaseService.State.Connected
+        return allowShow && hasStatus
     }
 
     private fun resetScrollDriverState() {
@@ -314,7 +327,7 @@ class StatsBar @JvmOverloads constructor(
         currentState = state
         allowShow = showControls
         when {
-            !showControls || state != BaseService.State.Connected -> {
+            !showControls || !hasStatus -> {
                 applyTransition(
                     if (animate && showControls) Transition.HideAfterStart else Transition.HideImmediate
                 )
@@ -409,12 +422,13 @@ class StatsBar @JvmOverloads constructor(
         return pendingTransition == Transition.HideAfterStart || transitionJob != null
     }
 
-    fun changeState(state: BaseService.State) {
+    fun changeState(state: BaseService.State, pausedOn: String = "") {
         currentState = state
+        this.pausedOn = pausedOn
         updateHideOnScroll()
         when {
             state == BaseService.State.Connected -> ExitIp.ensure()
-            // MainActivity.onCreate reports Idle before its service connection does: a rotation keeps the lookup.
+            // A new main window reports Idle before its service connection knows better: the lookup stays.
             state != BaseService.State.Idle || stateReported -> ExitIp.clear()
         }
         stateReported = true
@@ -422,6 +436,11 @@ class StatsBar @JvmOverloads constructor(
         if (state == BaseService.State.Connected) {
             setStatus(app.getText(R.string.vpn_connected))
             (context as? LifecycleOwner)?.lifecycleScope?.launch { showLan() }
+        } else if (pausedOn.isNotEmpty()) {
+            lanText?.isVisible = false
+            txText.text = ""
+            rxText.text = ""
+            setStatus(context.getString(R.string.network_actions_paused, pausedOn))
         } else {
             lanText?.isVisible = false
             updateSpeed(0, 0)
@@ -464,6 +483,7 @@ class StatsBar @JvmOverloads constructor(
                         when (elapsed) {
                             ProxyEntity.LATENCY_CONNECT_ONLY -> app.getText(R.string.test_connect_ok)
                             ProxyEntity.LATENCY_INCONCLUSIVE -> app.getText(R.string.test_unknown)
+                            ProxyEntity.LATENCY_STALLED -> app.getText(R.string.test_stalls_hint)
                             else -> app.getString(
                                 if (DataStore.testUrl.startsWith("https://")) {
                                     R.string.connection_test_available

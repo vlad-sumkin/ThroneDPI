@@ -44,6 +44,7 @@ jobs:
         id: sync
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           FORCE: ${{ inputs.force_release }}
           EVENT: ${{ github.event_name }}
         run: |
@@ -78,7 +79,7 @@ jobs:
                   git push origin HEAD:main
                   MERGED=true
                 else
-                  CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ', ' -)
+                  CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ',' - | sed 's/,/, /g')
                   git merge --abort || true
                   echo "::error::Upstream merge conflict for $UPSTREAM_TAG in: $CONFLICTS"
                   EXISTING=$(gh issue list --label upstream-conflict --state open --json number --jq '.[0].number // empty')

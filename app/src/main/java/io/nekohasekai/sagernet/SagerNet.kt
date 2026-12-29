@@ -13,19 +13,23 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.os.StrictMode
 import android.os.UserManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import io.nekohasekai.sagernet.appwidget.Widgets
+import io.nekohasekai.sagernet.bg.BaseService
 import io.nekohasekai.sagernet.bg.CoreRuntime
+import io.nekohasekai.sagernet.bg.NetworkActions
 import io.nekohasekai.sagernet.bg.SagerConnection
 import io.nekohasekai.sagernet.bg.VpnAuthRuntime
 import io.nekohasekai.sagernet.bg.autoselector.AutoSelectorRuntime
 import com.igareck.antidpi.AntiDpiEngine
 import io.nekohasekai.sagernet.bg.root.RootExtras
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.SettingsMapper
 import io.nekohasekai.sagernet.group.RemoteRouteUpdater
 import io.nekohasekai.sagernet.group.SubscriptionScheduler
@@ -39,6 +43,8 @@ import io.nekohasekai.sagernet.update.UpdateManager
 import io.nekohasekai.sagernet.utils.*
 import kotlinx.coroutines.DEBUG_PROPERTY_NAME
 import kotlinx.coroutines.DEBUG_PROPERTY_VALUE_ON
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import moe.matsuri.nb4a.utils.JavaUtil
 import moe.matsuri.nb4a.utils.cleanWebview
@@ -65,13 +71,25 @@ class SagerNet : Application(),
         if (isMainProcess || isBgProcess) {
             SettingsMapper.installOutboundHooks()
             if (isBgProcess) {
+                AppLocale.localizeApp()
+                // The settings change the language in the main process.
+                ContextCompat.registerReceiver(
+                    this,
+                    broadcastReceiver { _, _ ->
+                        AppLocale.localizeApp()
+                        Widgets.push(this)
+                    },
+                    IntentFilter(Action.REFRESH_NOTIFICATION), ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
                 // The tile, shortcuts, widgets and the boot receiver start the foreground service from here.
                 updateNotificationChannels()
-                // A new :bg process means no service runs: heal widgets left "Connected" by a killed one.
+                // A new :bg process means no service runs: heal what a killed one left on, widgets and the update mark.
                 Widgets.push(this)
+                if (PackageReplacedReceiver.connectionOn) PackageReplacedReceiver.connectionOn = false
                 // The core (and its JNI library) is loaded in the :bg process only.
                 CoreRuntime.setup(this)
                 AutoSelectorRuntime.install()
+                runOnDefaultDispatcher { ProfileManager.tidyNodeStates() }
                 // Warm the default-network cache so a box's interface monitor gets its interface synchronously.
                 runOnDefaultDispatcher {
                     DefaultNetworkListener.start(this@SagerNet) {
@@ -136,6 +154,7 @@ class SagerNet : Application(),
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        AppLocale.localizeApp()
         updateNotificationChannels()
     }
 
@@ -164,7 +183,7 @@ class SagerNet : Application(),
                     Intent(
                         application, MainActivity::class.java
                     ).setFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                    PendingIntent.FLAG_IMMUTABLE
                 )
             }
         }
@@ -232,9 +251,10 @@ class SagerNet : Application(),
             }
         }
 
-        fun startService() {
+        fun startService(origin: NetworkActions.Start = NetworkActions.Start.HAND) {
             RootExtras.syncVpnServiceComponent(application)
-            ContextCompat.startForegroundService(application, Intent(application, SagerConnection.serviceClass))
+            val intent = Intent(application, SagerConnection.serviceClass).putExtra(Action.EXTRA_START, origin.name)
+            ContextCompat.startForegroundService(application, intent)
         }
 
         fun reloadService() =
@@ -246,8 +266,28 @@ class SagerNet : Application(),
         fun stopService() =
             application.sendBroadcast(Intent(Action.CLOSE).setPackage(application.packageName))
 
+        /** Also ends a paused service, which counts as stopped. A stop stores the traffic totals last. */
+        suspend fun stopServiceAndWait() {
+            stopService()
+            // At least this long: a process Android brought back may not have heard that the service runs.
+            delay(500L)
+            withTimeoutOrNull(5000L) {
+                while (DataStore.serviceState.canStop || DataStore.serviceState == BaseService.State.Stopping) delay(100L)
+            }
+        }
+
+        /** Tests, updates and scans end with the :bg process; whatever is bound to it gets a new one. */
+        fun endBackgroundProcess() {
+            for (process in activity.runningAppProcesses.orEmpty()) {
+                if (process.processName.endsWith(":bg")) Process.killProcess(process.pid)
+            }
+        }
+
         fun killSwitchOff() =
             application.sendBroadcast(Intent(Action.KILL_SWITCH_OFF).setPackage(application.packageName))
+
+        fun networkActionsChanged() =
+            application.sendBroadcast(Intent(Action.NETWORK_ACTIONS_CHANGED).setPackage(application.packageName))
 
         var underlyingNetwork: Network? = null
 

@@ -64,7 +64,8 @@ object AntiDpiProbe {
         val seenNodes = HashSet<String>()
 
         runCatching {
-            val profiles = SagerDatabase.proxyDao.getAll()
+            val profiles = SagerDatabase.groupDao.allGroups()
+                .flatMap { SagerDatabase.proxyDao.getByGroup(it.id) }
             val candidates = ArrayList<Target.TlsNode>()
             for (entity in profiles) {
                 val outbound = runCatching { entity.outbound }.getOrNull() ?: continue

@@ -78,6 +78,12 @@ data class GeneratorSettings(
     val perAppBypass: Boolean = true,
     /** DataStore.individual split on newlines; the caller adds or removes its own package as it sees fit. */
     val perAppPackages: List<String> = emptyList(),
+    /** DataStore.blockExcludedApps (Android-only): rejects what an app outside the per-app choice sends into the tun. */
+    val blockExcludedApps: Boolean = false,
+    /** Such an app is not identified, instead of reported with its packages (SettingsMapper.excludedAppsUnidentified). */
+    val excludedAppsUnidentified: Boolean = false,
+    /** A Private DNS server is set: the system's resolver then sends the apps' queries itself, over TCP 853. */
+    val strictPrivateDns: Boolean = false,
     /**
      * DataStore.appendHttpProxy (Android-only, off by default): `platform.http_proxy` points the VPN's system HTTP
      * proxy (VpnService.openTun) at the mixed inbound, only while that inbound is on and has no [mixedAuth], never in
@@ -160,6 +166,8 @@ data class GeneratorSettings(
     val testUrl: String = "http://cp.cloudflare.com/",
     /** direct_test_url: the selector's direct connectivity probe; "" omits it. */
     val directTestUrl: String = "",
+    /** url_test_check_stall: the selector also loads some data through the members it would use. */
+    val urlTestCheckStall: Boolean = true,
 
     // ---- exit (SettingsValues.h exit_through)
     /** exit_through: what proxied traffic finally leaves through. */
