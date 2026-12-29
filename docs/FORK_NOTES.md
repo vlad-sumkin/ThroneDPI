@@ -25,7 +25,9 @@ Configured in `vlad-sumkin/ThroneDPI` repository secrets using the reusable `Lyc
 - `SIGNING_KEY_PASSWORD`
 
 ## Verified Status
-- Latest signed release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.1.2-dpi.14 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/51766818825, `versionCode=116014`)
-  - Includes: 2-stage TLS SNI tournament + Top-5 picker, Wi-Fi/Mobile strategy memory, subscription failover, quick check, QUIC `Q1`–`Q5`, battery optimization row (AntiDPI v2.2), post-reboot Wi-Fi recovery, auto start/stop on connect & subscriptions, and upstream `sing-box beta.5` / `xray 26.12.22`.
-  - Upstream sync (`upstream-sync.yml`): daily `schedule` now tracks **only** new stable release tags (`releases/latest`) from `throneproj/ThroneForAndroid`.
+- Latest signed release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.2.0-dpi.20 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/52555557945, `versionCode=120020`, `coreRef=b029b56ab1bc08a4cd07dca195495d548f42f381`)
+  - Merged upstream `throneproj/ThroneForAndroid` `v2.2.0` (Tailscale, NetBird, SSTP, Sudoku, Actions by network, stalling server detection, Endpoints, Kill Switch improvements) and resolved all 5 merge conflicts (`README.md`, `nb4a.properties`, `VpnService.kt`, `CoreConfigs.kt`, `Nets.kt`).
+  - Adapted `AntiDpiProbe.kt` to `v2.2.0` (`proxyDao.getAll()` removed → `groupDao.allGroups().flatMap { proxyDao.getByGroup(it.id) }`), stopped Anti-DPI inside `BaseService.pauseOn()`, and fixed `GH_REPO` / conflict list formatting in `.github/workflows/upstream-sync.yml`.
+  - Includes: 2-stage TLS SNI tournament + Top-5 picker, Wi-Fi/Mobile strategy memory, subscription failover, quick check, QUIC `Q1`–`Q5`, battery optimization row (AntiDPI v2.2), post-reboot Wi-Fi recovery, and auto start/stop on connect & subscriptions.
+  - Upstream sync (`upstream-sync.yml`): daily `schedule` tracks **only** new stable release tags (`releases/latest`) from `throneproj/ThroneForAndroid`.
   - Repo description & Russian `README.md` published on GitHub.
