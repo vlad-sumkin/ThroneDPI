@@ -25,9 +25,11 @@ Configured in `vlad-sumkin/ThroneDPI` repository secrets using the reusable `Lyc
 - `SIGNING_KEY_PASSWORD`
 
 ## Verified Status
-- Latest signed release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.2.0-dpi.20 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/52555557945, `versionCode=120020`, `coreRef=b029b56ab1bc08a4cd07dca195495d548f42f381`)
-  - Merged upstream `throneproj/ThroneForAndroid` `v2.2.0` (Tailscale, NetBird, SSTP, Sudoku, Actions by network, stalling server detection, Endpoints, Kill Switch improvements) and resolved all 5 merge conflicts (`README.md`, `nb4a.properties`, `VpnService.kt`, `CoreConfigs.kt`, `Nets.kt`).
-  - Adapted `AntiDpiProbe.kt` to `v2.2.0` (`proxyDao.getAll()` removed → `groupDao.allGroups().flatMap { proxyDao.getByGroup(it.id) }`), stopped Anti-DPI inside `BaseService.pauseOn()`, and fixed `GH_REPO` / conflict list formatting in `.github/workflows/upstream-sync.yml`.
+- Latest signed release: https://github.com/vlad-sumkin/ThroneDPI/releases/tag/v2.2.2-dpi.24 (CI run https://github.com/vlad-sumkin/ThroneDPI/actions/runs/53176368128, `versionCode=122024`, `coreRef=6e8d1ad539ff29fdcc7d12f610aa85592ac34b83`)
+  - Merged upstream `throneproj/ThroneForAndroid` `v2.2.2` (desktop Throne theme redesign, Bar style, copy/paste routing rules, DNS editor, Clash Naive import, single XHTTP Extra JSON, Root IPv6 hotspot fix, updater button fix).
+  - Disabled upstream-only `FEED` (`https://throneproj.github.io/updates-android.json`) in `UpdateChecker.kt` so updates continue to come exclusively from `vlad-sumkin/ThroneDPI`.
+  - Enabled automatic resolution of trivial `nb4a.properties` (keeping `PACKAGE_NAME=com.nb4a.throne.dpi`) and `README.md` (keeping `--ours`) merge conflicts in `.github/workflows/upstream-sync.yml`.
+  - Previous merge `v2.2.0`: resolved 5 conflicts (`README.md`, `nb4a.properties`, `VpnService.kt`, `CoreConfigs.kt`, `Nets.kt`), adapted `AntiDpiProbe.kt` (`groupDao.allGroups().flatMap { proxyDao.getByGroup(it.id) }`), and stopped Anti-DPI inside `BaseService.pauseOn()`.
   - Includes: 2-stage TLS SNI tournament + Top-5 picker, Wi-Fi/Mobile strategy memory, subscription failover, quick check, QUIC `Q1`–`Q5`, battery optimization row (AntiDPI v2.2), post-reboot Wi-Fi recovery, and auto start/stop on connect & subscriptions.
   - Upstream sync (`upstream-sync.yml`): daily `schedule` tracks **only** new stable release tags (`releases/latest`) from `throneproj/ThroneForAndroid`.
   - Repo description & Russian `README.md` published on GitHub.
