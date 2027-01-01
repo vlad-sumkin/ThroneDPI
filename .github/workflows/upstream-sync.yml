@@ -79,18 +79,36 @@ jobs:
                   git push origin HEAD:main
                   MERGED=true
                 else
-                  CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ',' - | sed 's/,/, /g')
-                  git merge --abort || true
-                  echo "::error::Upstream merge conflict for $UPSTREAM_TAG in: $CONFLICTS"
-                  EXISTING=$(gh issue list --label upstream-conflict --state open --json number --jq '.[0].number // empty')
-                  BODY="Automatic merge of upstream release \`$UPSTREAM_TAG\` from \`throneproj/ThroneForAndroid\` hit conflicts in:\n\n\`$CONFLICTS\`\n\nRun: \`git fetch upstream --tags && git merge $UPSTREAM_TAG\` locally to resolve."
-                  if [ -n "$EXISTING" ]; then
-                    gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
-                  else
-                    gh label create upstream-conflict --color d93f0b --description "Upstream sync merge conflict" || true
-                    gh issue create --title "Upstream sync conflict ($UPSTREAM_TAG)" --label upstream-conflict --body "$(printf '%b' "$BODY")"
+                  # Auto-resolve trivial fork metadata conflicts so version bumps don't break sync.
+                  UNMERGED=$(git diff --name-only --diff-filter=U)
+                  if echo "$UNMERGED" | grep -qx 'nb4a.properties'; then
+                    git checkout --theirs nb4a.properties
+                    sed -i 's/^PACKAGE_NAME=.*/PACKAGE_NAME=com.nb4a.throne.dpi/' nb4a.properties
+                    git add nb4a.properties
                   fi
-                  exit 1
+                  if echo "$UNMERGED" | grep -qx 'README.md'; then
+                    git checkout --ours README.md
+                    git add README.md
+                  fi
+                  CONFLICTS=$(git diff --name-only --diff-filter=U | paste -sd ',' - | sed 's/,/, /g')
+                  if [ -z "$CONFLICTS" ]; then
+                    echo "Auto-resolved metadata conflicts for $UPSTREAM_TAG."
+                    git commit --no-edit
+                    git push origin HEAD:main
+                    MERGED=true
+                  else
+                    git merge --abort || true
+                    echo "::error::Upstream merge conflict for $UPSTREAM_TAG in: $CONFLICTS"
+                    EXISTING=$(gh issue list --label upstream-conflict --state open --json number --jq '.[0].number // empty')
+                    BODY="Automatic merge of upstream release \`$UPSTREAM_TAG\` from \`throneproj/ThroneForAndroid\` hit conflicts in:\n\n\`$CONFLICTS\`\n\nRun: \`git fetch upstream --tags && git merge $UPSTREAM_TAG\` locally to resolve."
+                    if [ -n "$EXISTING" ]; then
+                      gh issue comment "$EXISTING" --body "$(printf '%b' "$BODY")"
+                    else
+                      gh label create upstream-conflict --color d93f0b --description "Upstream sync merge conflict" || true
+                      gh issue create --title "Upstream sync conflict ($UPSTREAM_TAG)" --label upstream-conflict --body "$(printf '%b' "$BODY")"
+                    fi
+                    exit 1
+                  fi
                 fi
               fi
             fi

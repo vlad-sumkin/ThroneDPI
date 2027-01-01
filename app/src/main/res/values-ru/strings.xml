@@ -21,9 +21,9 @@
 <string name="alpn">Согласование протокола уровня приложений</string>
 <string name="alter_id">Изменить ID</string>
 <string name="always_show_address">Всегда показывать адрес</string>
-<string name="always_show_address_sum">Всегда отображать адрес сервера на карте конфигурации</string>
+<string name="always_show_address_sum">Показывать адрес сервера под названием профиля</string>
 <string name="compact_profile_rows">Компактные строки профилей</string>
-<string name="compact_profile_rows_sum">Показывать каждый профиль одной короткой строкой только с именем и задержкой</string>
+<string name="compact_profile_rows_sum">Показывать каждый профиль одной строкой, без типа, адреса и трафика</string>
 <string name="compact_group_cards">Компактные карточки групп</string>
 <string name="compact_group_cards_sum">Показывать шкалу использования и оставшееся время вместо ссылки и подробностей подписки</string>
 <string name="app_desc">Универсальный набор инструментов прокси для Android, написанный на Kotlin.</string>
@@ -53,8 +53,6 @@
 <string name="clipboard_empty">Буфер обмена пуст</string>
 <string name="connect">Подключиться</string>
 <string name="connecting">Подключение…</string>
-<string name="connection_test_available">HTTPS: %d мс</string>
-<string name="connection_test_available_http">HTTP: %d мс</string>
 <string name="connection_test_clear_results">Очистить результаты теста</string>
 <string name="connection_test_error">Ошибка: %s</string>
 <string name="connection_test_refused">В соединении отказано</string>
@@ -230,7 +228,6 @@
 <string name="utls_fingerprint">Отпечаток uTLS</string>
 <string name="uuid">Логин пользователя</string>
 <string name="version_x">Версия (%s)</string>
-<string name="vpn_connected">Подключено, нажмите для проверки подключения</string>
 <string name="vpn_permission_denied">Отказано в разрешении на создание службы VPN</string>
 <string name="wake_reset_connections">Сбросить исходящие соединения при выходе из спящего режима</string>
 <string name="warp_generate">Создать конфигурацию</string>
@@ -287,6 +284,8 @@
     <string name="xhttp_host">XHTTP Host</string>
     <string name="xhttp_path">XHTTP Path</string>
     <string name="xhttp_mode">XHTTP Mode</string>
+    <string name="xhttp_extra">Дополнительно (Extra)</string>
+    <string name="xhttp_extra_hint">Дополнительные настройки не заданы. Доступные ключи:</string>
     <string name="xhttp_settings">Настройки XHTTP</string>
     <string name="vless_encryption">Шифрование</string>
     <string name="vless_encryption_hint">mlkem768x25519plus.native.0rtt.KEY1.KEY2...</string>
@@ -399,6 +398,10 @@
     <string name="amnezia_settings">Настройки AmneziaWG</string>
     <string name="amoled_theme">Чёрная OLED-тема</string>
     <string name="amoled_theme_summary">Использовать чисто чёрный фон в ночном режиме</string>
+    <string name="bar_style">Стиль панелей</string>
+    <string name="bar_style_solid">Обычный</string>
+    <string name="bar_style_coloured">Цветной</string>
+    <string name="bar_style_glass">Стекло</string>
     <string name="anytls_idle_session_check_interval">Интервал проверки простаивающих сессий</string>
     <string name="anytls_idle_session_timeout">Тайм-аут простоя сессии</string>
     <string name="anytls_min_idle_session">Минимум простаивающих сессий</string>
@@ -1131,6 +1134,7 @@
     <string name="route_export_warnings_title">Экспортировано с предупреждениями</string>
     <string name="route_import_clipboard_profile">Импортировать маршрутизирующий профиль «%s» из буфера обмена?</string>
     <string name="route_import_clipboard_rules">Импортировать список маршрутизирующих правил из буфера обмена?</string>
+    <string name="route_rules_clipboard_none">В буфере обмена нет правила маршрутизации в формате JSON.</string>
     <string name="route_import_clipboard_title">Импорт из буфера обмена</string>
     <string name="route_import_invalid">Не удалось импортировать этот маршрутизирующий профиль:\n%s</string>
     <string name="route_import_invalid_title">Недопустимый ввод</string>
@@ -1695,7 +1699,6 @@
     <string name="wireguard_udp_timeout">Тайм-аут UDP</string>
     <string name="wireguard_worker_count">Число рабочих потоков</string>
     <string name="ws_heartbeat_period">Период heartbeat</string>
-    <string name="xhttp_download_settings">Настройки загрузки (JSON)</string>
     <string name="xdrive_settings">Настройки XDRIVE</string>
     <string name="xdrive_tuning">Тонкая настройка XDRIVE</string>
     <string name="xdrive_service">Сервис</string>
@@ -1755,19 +1758,6 @@
     <string name="xray_kcp_max_sending_window_hint">Наибольший объём данных, ожидающих отправки или подтверждения; не меньше MTU.</string>
     <string name="xray_xdns_resolvers">Резолверы</string>
     <string name="xray_xdns_resolvers_hint">По одному в строке. Заменяют резолверы в Finalmask; если пусто, они сохраняются.</string>
-    <string name="xhttp_no_grpc_header">Без заголовка gRPC</string>
-    <string name="xhttp_no_sse_header">Без заголовка SSE</string>
-    <string name="xhttp_padding_bytes">Байты заполнения</string>
-    <string name="xhttp_sc_max_buffered_posts">Макс. буферизируемых POST</string>
-    <string name="xhttp_sc_max_each_post_bytes">Макс. байт на POST</string>
-    <string name="xhttp_sc_min_posts_interval_ms">Мин. интервал POST (мс)</string>
-    <string name="xhttp_sc_stream_up_server_secs">Секунды сервера stream-up</string>
-    <string name="xhttp_xmux_c_max_reuse_times">Макс. повторных использований XMUX</string>
-    <string name="xhttp_xmux_h_keep_alive_period">Период keep-alive XMUX</string>
-    <string name="xhttp_xmux_h_max_request_times">Макс. запросов XMUX</string>
-    <string name="xhttp_xmux_h_max_reusable_secs">Макс. секунд повторного использования XMUX</string>
-    <string name="xhttp_xmux_max_concurrency">Макс. одновременных XMUX</string>
-    <string name="xhttp_xmux_max_connections">Макс. соединений XMUX</string>
     <string name="xray_finalmask">Finalmask</string>
     <string name="xray_log_level">Уровень журнала Xray</string>
     <string name="xray_mux_concurrency">Одновременных запросов</string>
@@ -2214,6 +2204,7 @@
     <string name="validation_regex">Недопустимое регулярное выражение: %1$s.</string>
     <string name="validation_json">Недопустимый JSON: %1$s (строка %2$s, столбец %3$s).</string>
     <string name="validation_json_object">Должен быть объект JSON.</string>
+    <string name="validation_string">Должно быть строкой.</string>
     <string name="validation_item">Элемент %1$s: %2$s</string>
     <string name="validation_item_echo">Элемент %1$s («%2$s»): %3$s</string>
     <string name="validation_value_ignored">%1$s Значение проигнорировано.</string>
@@ -2474,6 +2465,7 @@
     <string name="validation_naive_extra_headers_format">Записывайте каждый заголовок как Name=\"value\", например X-Username=\"user\" X-Password=\"pass\".</string>
     <string name="validation_naive_header_name">Заголовок «%1$s»: %2$s</string>
     <string name="validation_naive_header_line">Строка заголовка без имени и двоеточия проигнорирована; записывайте каждую строку как Name: value.</string>
+    <string name="validation_naive_protocol">Поддерживаются только протоколы https и quic, поэтому к этому серверу нельзя подключиться.</string>
     <string name="validation_trusttunnel_client_random">Используйте от 1 до 32 байт в hex, при желании с /маской той же длины, например a0b0/f0f0.</string>
     <string name="validation_trusttunnel_credentials">TrustTunnel нужны и имя пользователя, и пароль.</string>
     <string name="validation_trusttunnel_client_random_ech">Случайное значение клиента нельзя сочетать с ECH.</string>
@@ -2866,6 +2858,9 @@
     <string name="dns_server_list_primary">Также преобразует адреса прокси-серверов в IP</string>
     <string name="dns_server_list_empty">Добавьте хотя бы один сервер.</string>
     <string name="dns_server_drag">Перетащите, чтобы изменить порядок</string>
+    <string name="dns_server_edit_text">Редактировать как текст</string>
+    <string name="dns_server_edit_list">Редактировать как список</string>
+    <string name="dns_server_text_hint">По одному серверу в строке</string>
     <string name="trusttunnel_client_random_auth_key">Ключ случайного значения клиента</string>
     <string name="trusttunnel_client_random_auth_key_hint">Ключ в hex из правила client_random_auth_key на сервере; указывается вместо случайного значения клиента</string>
     <string name="validation_trusttunnel_client_random_pair">Укажите либо случайное значение клиента, либо его ключ, но не оба.</string>

@@ -15,6 +15,10 @@
     <string name="use_system_theme_summary">Use system Monet colors (Android 12+)</string>
     <string name="amoled_theme">OLED black theme</string>
     <string name="amoled_theme_summary">Use pure black background in night mode</string>
+    <string name="bar_style">Bar style</string>
+    <string name="bar_style_solid">Solid</string>
+    <string name="bar_style_coloured">Colored</string>
+    <string name="bar_style_glass">Glass</string>
     <string name="document">Documentation</string>
     <string name="quick_toggle">Toggle</string>
     <string name="quick_enable">Enable</string>
@@ -57,8 +61,6 @@
     <string name="speed_detail">Proxy: ↓%2$s ↑%1$s\nDirect: ↓%4$s ↑%3$s</string>
     <string name="speed">%s/s</string>
     <string name="connection_test_testing">Testing…</string>
-    <string name="connection_test_available">HTTPS: %d ms</string>
-    <string name="connection_test_available_http">HTTP: %d ms</string>
     <string name="connection_test_error">Failed: %s</string>
     <string name="remote_dns">Remote DNS</string>
     <string name="direct_dns">Direct DNS</string>
@@ -199,7 +201,6 @@
     <string name="undo">Undo</string>
     <!-- status -->
     <string name="connecting">Connecting…</string>
-    <string name="vpn_connected">Connected, tap to check connection</string>
     <string name="not_connected">Not connected</string>
     <!-- subscriptions -->
     <string name="subscriptions">Subscriptions</string>
@@ -225,9 +226,9 @@
     <string name="standard">Standard</string>
     <string name="unavailable">Unavailable</string>
     <string name="always_show_address">Always show address</string>
-    <string name="always_show_address_sum">Always display the server address on the profile card</string>
+    <string name="always_show_address_sum">Show the server address below the profile name</string>
     <string name="compact_profile_rows">Compact profile rows</string>
-    <string name="compact_profile_rows_sum">Show each profile on one short line with only its name and latency</string>
+    <string name="compact_profile_rows_sum">Show each profile on one line, without its type, address and traffic</string>
     <string name="compact_group_cards">Compact group cards</string>
     <string name="compact_group_cards_sum">Show a usage bar and the time left instead of the subscription link and details</string>
     <string name="clear_traffic_statistics">Clear traffic statistics</string>
@@ -357,6 +358,8 @@
     <string name="xhttp_host">XHTTP host</string>
     <string name="xhttp_path">XHTTP path</string>
     <string name="xhttp_mode">XHTTP mode</string>
+    <string name="xhttp_extra">Extra</string>
+    <string name="xhttp_extra_hint">No extra settings are set. Available keys:</string>
     <string name="xhttp_settings">XHTTP settings</string>
     <string name="vless_encryption">Encryption</string>
     <string name="vless_encryption_hint">mlkem768x25519plus.native.0rtt.KEY1.KEY2...</string>
@@ -427,20 +430,6 @@
     <string name="grpc_settings">gRPC settings</string>
     <string name="grpc_authority">Authority</string>
     <string name="grpc_multi_mode">Multi mode</string>
-    <string name="xhttp_padding_bytes">Padding bytes</string>
-    <string name="xhttp_no_grpc_header">No gRPC header</string>
-    <string name="xhttp_no_sse_header">No SSE header</string>
-    <string name="xhttp_sc_max_each_post_bytes">Max bytes per POST</string>
-    <string name="xhttp_sc_min_posts_interval_ms">Min POST interval (ms)</string>
-    <string name="xhttp_sc_max_buffered_posts">Max buffered POSTs</string>
-    <string name="xhttp_sc_stream_up_server_secs">Stream-up server seconds</string>
-    <string name="xhttp_xmux_max_concurrency">XMUX max concurrency</string>
-    <string name="xhttp_xmux_max_connections">XMUX max connections</string>
-    <string name="xhttp_xmux_c_max_reuse_times">XMUX max reuse times</string>
-    <string name="xhttp_xmux_h_max_request_times">XMUX max request times</string>
-    <string name="xhttp_xmux_h_max_reusable_secs">XMUX max reusable seconds</string>
-    <string name="xhttp_xmux_h_keep_alive_period">XMUX keep-alive period</string>
-    <string name="xhttp_download_settings">Download settings (JSON)</string>
     <string name="xdrive_settings">XDRIVE settings</string>
     <string name="xdrive_tuning">XDRIVE tuning</string>
     <string name="xdrive_service">Service</string>
@@ -995,6 +984,7 @@
     <string name="route_import_clipboard_title">Import from clipboard</string>
     <string name="route_import_clipboard_profile">Import routing profile \"%s\" from the clipboard?</string>
     <string name="route_import_clipboard_rules">Import a routing rule list from the clipboard?</string>
+    <string name="route_rules_clipboard_none">The clipboard has no routing rule in JSON.</string>
     <string name="route_import_paste_title">Import routing profile</string>
     <string name="route_import_paste_hint">Paste a Throne route link, a remoteRoute link, a base64 blob, or a JSON rule array</string>
     <string name="route_import_invalid_title">Invalid input</string>
@@ -2344,6 +2334,7 @@
     <string name="validation_regex">Invalid regular expression: %1$s.</string>
     <string name="validation_json">Not valid JSON: %1$s (line %2$s, column %3$s).</string>
     <string name="validation_json_object">Must be a JSON object.</string>
+    <string name="validation_string">Must be a string.</string>
     <string name="validation_item">Item %1$s: %2$s</string>
     <string name="validation_item_echo">Item %1$s (\"%2$s\"): %3$s</string>
     <string name="validation_value_ignored">%1$s The value was ignored.</string>
@@ -2592,6 +2583,7 @@
     <string name="validation_naive_extra_headers_format">Write each header as Name=\"value\", for example X-Username=\"user\" X-Password=\"pass\".</string>
     <string name="validation_naive_header_name">Header name \"%1$s\": %2$s</string>
     <string name="validation_naive_header_line">A header line without a name and a colon was ignored; write each line as Name: value.</string>
+    <string name="validation_naive_protocol">Only the https and quic protocols are supported, so this server cannot be reached.</string>
     <string name="validation_trusttunnel_client_random">Use 1 to 32 bytes in hex, optionally followed by /mask of the same length, for example a0b0/f0f0.</string>
     <string name="validation_trusttunnel_credentials">TrustTunnel needs both a username and a password.</string>
     <string name="validation_trusttunnel_client_random_ech">Client random cannot be combined with ECH.</string>
@@ -2976,6 +2968,9 @@
     <string name="dns_server_list_primary">Also resolves proxy server addresses</string>
     <string name="dns_server_list_empty">Add at least one server.</string>
     <string name="dns_server_drag">Drag to reorder</string>
+    <string name="dns_server_edit_text">Edit as text</string>
+    <string name="dns_server_edit_list">Edit as list</string>
+    <string name="dns_server_text_hint">One server per line</string>
     <string name="trusttunnel_client_random_auth_key">Client random key</string>
     <string name="trusttunnel_client_random_auth_key_hint">Hex key of the server\'s client_random_auth_key rule; use instead of Client random</string>
     <string name="validation_trusttunnel_client_random_pair">Use either Client Random or Client Random Key, not both.</string>
